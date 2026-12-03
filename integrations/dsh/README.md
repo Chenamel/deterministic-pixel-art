@@ -23,16 +23,24 @@ You can also attach an existing PNG and say which area to change and which parts
 | Display name | Deterministic Pixel Art |
 | npm package | `dsh-skill-deterministic-pixel-art` |
 | Skill name in chat | `deterministic-pixel-art` |
-| Current plugin version | `0.1.6` (tested on DSH `0.2.2-rc.1`–`rc.5`, `0.2.3-alpha.1`) |
+| Current plugin version | `0.2.0` (tested on DSH `0.2.2-rc.1`–`rc.5`, `0.2.3-alpha.1`–`alpha.3`) |
 | Runtime prerequisites | Node **>=24.9.0**, Python **3.10+**, Pillow **>=10.4,<13** (pinned 12.3.0) |
 
-Install **0.1.6** via DSH's plugin command into your chat profile (replace `YOUR-PROFILE` with a non-`desktop` profile name; desktop users should use the DSH desktop plugin manager or [GitHub Releases](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)):
+## Integrated Pixel Preview Studio (new in 0.2.0)
+
+When `deterministic-pixel-art` is invoked in DSH, a progress pill appears above the composer and opens an inline drawer or full-height right-sidebar **Pixel Preview** studio backed by the host `pixelArt` session projection:
+
+- **Integer crisp zoom**: wheel to step finely (`1×`–`32×` centered on pointer), `Ctrl+wheel` (`Cmd+wheel` on macOS) for coarse multiplier jumps, drag to pan, double-click to fit.
+- **Pixel inspection tools**: toggleable pixel grid (`≥6×`), floating `1×` native preview, hover `(x, y) #HEX α` eyedropper (click to copy), palette swatches with click-to-highlight & copy, and collapsible run details.
+- **Trigger controls (Settings / Plugin page)**: toggle preview on/off, switch between **Strict** (Skill-only, default) and **Loose** (also detects hand-written `≤256px` pixel scripts), or enable trigger audit evidence.
+
+Install **0.2.0** via DSH's plugin command into your chat profile (replace `YOUR-PROFILE` with a non-`desktop` profile name; desktop users should use the DSH desktop plugin manager or [GitHub Releases](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)):
 
 ```text
-dsh plugin --profile YOUR-PROFILE add dsh-skill-deterministic-pixel-art@0.1.6
+dsh plugin --profile YOUR-PROFILE add dsh-skill-deterministic-pixel-art@0.2.0
 ```
 
-> Bundle `0.1.3` only supported up to DSH `0.2.2-rc.3`; `0.1.5`+ (`0.1.6` current) uses open version ranges so newer DSH releases can install it directly without waiting for marketplace re-indexing.
+> Bundle `0.1.3` only supported up to DSH `0.2.2-rc.3`; `0.1.5`+ (`0.2.0` current) uses open version ranges so newer DSH releases can install it directly without waiting for marketplace re-indexing.
 
 ## Optional: create a headless CLI profile
 
@@ -45,11 +53,11 @@ dsh --profile pixel-art --from-default-profile headless --help
 Install the plugin from npm (or from a downloaded/local `.tgz` path):
 
 ```text
-dsh plugin --profile pixel-art add dsh-skill-deterministic-pixel-art@0.1.6
+dsh plugin --profile pixel-art add dsh-skill-deterministic-pixel-art@0.2.0
 ```
 
 ```text
-dsh plugin --profile pixel-art add "/absolute/path/to/dsh-skill-deterministic-pixel-art-0.1.6.tgz"
+dsh plugin --profile pixel-art add "/absolute/path/to/dsh-skill-deterministic-pixel-art-0.2.0.tgz"
 ```
 
 If you use a signed-in DeepSeek account instead of an API key, place `dsh-account.patch.yml` (config only—never put credentials in this file) in your task folder after signing in through DSH:
@@ -91,7 +99,7 @@ dsh --profile pixel-art --patch ./dsh-account.patch.yml --json --permission-mode
 <summary>Technical compatibility, audit notes & local packaging (for maintainers)</summary>
 
 - **Host compatibility declaration:** Declares `engines.dsh: "*"` and wildcard peer ranges for DSH Skill registry and Cordis host services (resolved via pnpm inside DSH's plugin installer; plain npm with strict peer checks may reject prerelease peers matched by `*`).
-- **Validated DSH host versions:** Windows/Ubuntu CI checks `0.2.2-rc.1` through `0.2.2-rc.5` and `0.2.3-alpha.1` (`python -B tools/check_dsh.py`). Windows dev baseline: DSH NEXT `2.0.22-next`, core `0.2.2-rc.1`, Node `24.21.0`, Python `3.12.14`, Pillow `12.3.0`. Note: an npm audit on 2026-11-15 flagged 7 upstream findings (`zod`, etc.) on DSH `rc.1` host deps and 0 on `rc.2`/`rc.3`.
+- **Validated DSH host versions:** Windows/Ubuntu CI checks `0.2.2-rc.1` through `0.2.2-rc.5` and `0.2.3-alpha.1`–`alpha.3` (`python -B tools/check_dsh.py`). Windows dev baseline: DSH NEXT `2.0.22-next`, core `0.2.2-rc.1`, Node `24.21.0`, Python `3.12.14`, Pillow `12.3.0`. Note: an npm audit on 2026-11-15 flagged 7 upstream findings (`zod`, etc.) on DSH `rc.1` host deps and 0 on `rc.2`/`rc.3`.
 - **Source provenance & local build:** `tools/package_dsh.py` builds the bundle from `skill-content/`, `src/`, `recipes/`, and examples without duplicating rendering code (`skill-manifest.json` records hashes; see `LICENSE` and `NOTICE.md`). Not endorsed by DeepSeek.
 
 ```sh

@@ -1,21 +1,28 @@
 {
   "name": "dsh-skill-deterministic-pixel-art",
-  "version": "0.1.6",
-  "description": "在 DSH 对话中用自然语言创作像素图、修改现有 PNG，导出 PNG 和可编辑 JSON，也可按指定区域改色。 Create and edit pixel art in DSH with natural-language requests; export PNG and editable JSON, or recolor a selected area.",
+  "version": "0.2.0",
+  "description": "在 DSH 对话中创作像素图与局部改稿，并提供原生 1× 像素级实时预览工作台（整数缩放、像素网格、吸管取色与色板高亮）。 Create and edit pixel art in DSH with an integrated native 1× pixel preview studio.",
   "type": "module",
-  "main": "index.js",
+  "main": "./index.js",
   "exports": {
     ".": "./index.js",
+    "./projection": "./projection.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
+    "projection.js",
+    "client.js",
     "cordis.patch.yml",
     "generated/",
     "skills/",
     "skill-manifest.json",
     "NOTICE.md",
-    "README.zh-CN.md"
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
   ],
   "license": "MIT",
   "repository": {
@@ -30,6 +37,17 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-api-workspace-files",
+        "@deepseek-ai/dsh-client-resources",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ],
+      "platform": "web"
     }
   },
   "engines": {
@@ -38,7 +56,13 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-session-projection": "*",
     "@deepseek-ai/dsh-skill": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-session-projection": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",

@@ -81,6 +81,8 @@ def verify(output, skill_version=None):
         stage = output / 'staged-package'
         package_dsh.build(stage)
         run([node, '--check', stage / 'index.js'])
+        run([node, '--check', stage / 'projection.js'])
+        run([node, '--check', stage / 'client.js'])
         packed = json.loads(
             run([npm, 'pack', stage, '--ignore-scripts', '--json'], display=False)
         )[0]

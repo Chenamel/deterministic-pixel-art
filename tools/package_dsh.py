@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE_FILES = (
     'package.json',
     'index.js',
+    'projection.js',
+    'client.js',
     'cordis.patch.yml',
     'README.md',
     'README.zh-CN.md',

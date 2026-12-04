@@ -581,3 +581,75 @@ test("packed projection resolves shell variables, stdout render reports, and spe
   assert.equal(afterFallback.renders, 2);
   assert.equal(afterFallback.primary, "D:\\ws\\potion-test\\potion-v2.png");
 });
+
+test("packed projection tracks patch-grid spec writes, --render-out, and ignores patch-grid --help", async () => {
+  const { applyEvent, initState, pixelArtProjection } = await import(
+    pathToFileURL(join(packagePath, "projection.js"))
+  );
+
+  let state = initState();
+  state = applyEvent(state, { seq: 1, type: "turn/start", data: { turn: 1 } });
+  state = applyEvent(state, {
+    seq: 2,
+    type: "tool/call",
+    data: { turn: 1, step: 1, callId: "s1", name: "skill", arguments: JSON.stringify({ name: "deterministic-pixel-art" }) },
+  });
+  state = applyEvent(state, {
+    seq: 3,
+    type: "tool/call",
+    data: {
+      turn: 1,
+      step: 2,
+      callId: "w1",
+      name: "write",
+      arguments: JSON.stringify({
+        file_path: "D:\\ws\\chest\\patch.json",
+        content: JSON.stringify({ palette_add: { C: "4CE8FF" }, region_edits: [{ x: 12, y: 14, rows: ["CC"] }] }),
+      }),
+    },
+  });
+  assert.equal(pixelArtProjection.wire.view(state).stage, "spec");
+  assert.equal(pixelArtProjection.wire.view(state).percent, 25);
+
+  // patch-grid --help must be ignored
+  state = applyEvent(state, {
+    seq: 4,
+    type: "tool/call",
+    data: { turn: 1, step: 3, callId: "h1", name: "pwsh", arguments: JSON.stringify({ command: "python -B scripts/pixel_art.py patch-grid --help" }) },
+  });
+  assert.equal(pixelArtProjection.wire.view(state).renders, 0);
+
+  // patch-grid with --render-out promotes primary and advances to rendering
+  state = applyEvent(state, {
+    seq: 5,
+    type: "tool/call",
+    data: {
+      turn: 1,
+      step: 4,
+      callId: "pg1",
+      name: "pwsh",
+      arguments: JSON.stringify({
+        command: "python -B scripts/pixel_art.py patch-grid --spec chest.json --patch patch.json --allow-region 12 14 8 8 --out chest-edited.json --render-out chest-edited.png --preview chest-edited-6x.png",
+      }),
+    },
+  });
+  assert.equal(pixelArtProjection.wire.view(state).stage, "rendering");
+  assert.equal(pixelArtProjection.wire.view(state).renders, 1);
+
+  state = applyEvent(state, {
+    seq: 6,
+    type: "tool/result",
+    data: {
+      turn: 1,
+      step: 4,
+      message: {
+        role: "tool",
+        toolCallId: "pg1",
+        content: [{ type: "text", text: JSON.stringify({ status: "ok", output: "D:\\ws\\chest\\chest-edited.json", render_output: "D:\\ws\\chest\\chest-edited.png", size: [32, 32], rgba_sha256: "c".repeat(64) }) }],
+      },
+    },
+  });
+  const afterPatch = pixelArtProjection.wire.view(state);
+  assert.equal(afterPatch.renders, 1);
+  assert.equal(afterPatch.primary, "D:\\ws\\chest\\chest-edited.png");
+});

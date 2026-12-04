@@ -10,17 +10,36 @@ Create editable specifications and exact-grid PNGs with Python and Pillow. Work 
 
 ## Deliver a flat JSON asset
 
-Use the same delivery command for JSON v1 `kind: grid` and `kind: draw`. The toolkit option `--mode grid` accepts both source kinds and packages the editable JSON.
-
-Run these commands from the folder containing `asset.json` and the bundled Skill.
+Write `asset.json` (`kind: grid` or `kind: draw`) and render + check it in **one single command** using `render`'s inline contract flags (`--max-colors`, `--binary-alpha`, `--single-component`, `--no-isolated`, `--x-silhouette-symmetric` as needed):
 
 ```text
-python -B deterministic-pixel-art/scripts/pixel_art.py render --spec asset.json --out asset.png --preview asset-6x.png --preview-background 172033 --scale 6
+python -B deterministic-pixel-art/scripts/pixel_art.py render --spec asset.json --out asset.png --preview asset-6x.png --preview-background 172033 --scale 6 --max-colors 8 --binary-alpha --single-component --no-isolated
+```
+
+Open the native image and the nearest-neighbor preview on the intended background. If `contract.passed` is `true` and the visual preview is clean, you are done—do NOT run `--help`, inspect source code under `scripts/`, write custom verification scripts, or call `inspect`/`validate` separately when `render`'s inline contract flags + `advisory` already cover your checks.
+
+For formal ZIP delivery (`--mode grid` packages JSON v1 `grid` or `draw` into `native.png`, `nearest.png` and `REBUILD.md`):
+
+```text
 python -B deterministic-pixel-art/scripts/recipes/asset_toolkit.py deliver --source asset.json --mode grid --out-dir delivery --pack-zip result.zip --background 172033 --scale 6
 python -B deterministic-pixel-art/scripts/recipes/asset_toolkit.py rebuild --input result.zip --out-dir rebuilt-check
 ```
 
-Open the native image and the nearest-neighbor preview on the intended background. The delivery folder contains `native.png`, `nearest.png` and `REBUILD.md`.
+### Local edit on an existing `grid` JSON (`patch-grid`)
+
+When editing a scoped region of an existing `kind: grid` JSON (e.g. `x,y,w,h`), **never rewrite the whole file**—use `patch-grid` in **one single call** to patch, verify boundary (`0` outside changes), and render PNG + preview atomically (if boundary fails, nothing is written):
+
+```text
+python -B deterministic-pixel-art/scripts/pixel_art.py patch-grid --spec chest.json --patch patch.json --allow-region 12 14 8 8 --out chest-edited.json --render-out chest-edited.png --preview chest-edited-6x.png --preview-background 172033 --scale 6
+```
+
+Minimal `patch.json` (`palette_add` merges new unused symbols; `region_edits` replaces a 2D subgrid at `(x, y)`):
+
+```json
+{"palette_add":{"C":"4CE8FF"},"region_edits":[{"x":12,"y":14,"rows":["OOOOOOOO","OCCCCCGO"]}]}
+```
+
+To see the current symbols in the target region before patching, read the source JSON directly or run `inspect --image <png> --region X Y W H --grid`; do NOT run `patch-grid --help` (all required flags are shown above).
 
 ### Local edit on an existing PNG (`png-native`)
 
@@ -84,7 +103,7 @@ Minimal `draw` spec (`palette` aliases are optional; `op` supports `rect`, `poin
 Resolve `scripts/pixel_art.py` relative to this skill, not the working directory. Use Python 3.10+ with Pillow >=10.4,<13; the fixed reproduction baseline is Pillow 12.3.0. Install `requirements.txt` in a task-local virtual environment when needed.
 
 ```text
-python -B <skill>/scripts/pixel_art.py render --spec scene.json --out candidate.png --preview preview.png --preview-background 172033 --metadata layout.json
+python -B <skill>/scripts/pixel_art.py render --spec scene.json --out candidate.png --preview preview.png --preview-background 172033 --metadata layout.json [--max-colors N --binary-alpha --single-component --no-isolated --x-silhouette-symmetric]
 python -B <skill>/scripts/pixel_art.py inspect --image candidate.png --metadata layout.json --cell normal --grid
 python -B <skill>/scripts/pixel_art.py validate --image candidate.png --rules rules.json
 ```
@@ -109,7 +128,7 @@ pathlib.Path('asset.json').write_text(json.dumps(cv.to_spec()), encoding='utf-8'
 
 Use `preview --image candidate.png --out native.png --scale 1 --background 172033` for a native target-background view; `review` makes diagnostic sheets. `import` creates editable pixels, `replace-cell` updates one atlas member, `recolor` applies declared color mappings within an explicit scope, `verify` checks allowed RGBA changes, and `assemble` places PNG components. If a visual description conflicts with the pixels, follow the [local fact check](references/review.md#when-a-visual-description-conflicts) before revising artwork.
 
-If the filesystem rejects hard links when creating output files, choose a local output directory, use `--portable-output`, or explicitly set `PIXELART_PORTABLE_OUTPUT=1` once in the task shell. CLI and recipes inherit it; `--no-portable-output` overrides it for one command. This mode still refuses to overwrite existing files, but another program may read a new file before writing has finished. Never add `--force` automatically. Task-local environment setup and dependency recovery are in [workflows.md](references/workflows.md). Supported Pillow versions can differ in polygon fill; exact reproduction uses the fixed baseline or an unchanged imported pixel spec.
+Task-local environment setup, filesystem portability (`--portable-output` / `PIXELART_PORTABLE_OUTPUT=1`), and Pillow version notes are in [workflows.md](references/workflows.md). Never add `--force` automatically; revise accepted art into a separate candidate unless replacement is explicitly requested.
 
 Check the size, transparency, palette and atlas layout required by the receiving game or application. Transparent margins, binary alpha, symmetry and palette limits apply only when required. Preserve UVs, state order, reserved content and attached opaque edges. Check each named cell's actual direction, function or state against the brief before detail; correct names and layout do not prove the pictured meaning. Then inspect silhouette, lighting/material, set consistency and seams.
 

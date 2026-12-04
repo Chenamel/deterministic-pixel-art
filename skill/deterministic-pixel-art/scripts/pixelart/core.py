@@ -11,6 +11,11 @@ from .compat import pixels
 class PixelArtError(ValueError):
     """Invalid drawing specification or validation rule."""
 
+    def __init__(self, message, *, fix_hint=None, hint_doc=None):
+        super().__init__(message)
+        self.fix_hint = fix_hint
+        self.hint_doc = hint_doc
+
 
 MAX_PIXELS = 16_777_216
 MAX_SIDE = 8192

@@ -51,8 +51,8 @@ SUPPORTED_MODES = (
 class ContractViolationError(PixelArtError):
     """Raised when a user-declared local contract fails (distinct from schema/IO errors)."""
 
-    def __init__(self, message, report=None):
-        super().__init__(message)
+    def __init__(self, message, report=None, *, fix_hint=None, hint_doc=None):
+        super().__init__(message, fix_hint=fix_hint, hint_doc=hint_doc)
         self.report = report
 
 
@@ -363,13 +363,46 @@ def analyze_advisory(image):
     opaque = 0
     semi = 0
     colors = set()
-    for index in range(0, len(raw), 4):
-        alpha = raw[index + 3]
-        if alpha > 0:
-            opaque += 1
-            colors.add(raw[index : index + 4])
-            if alpha < 255:
-                semi += 1
+    min_x, min_y = width, height
+    max_x = max_y = -1
+    for y in range(height):
+        row_offset = y * width * 4
+        for x in range(width):
+            offset = row_offset + x * 4
+            alpha = raw[offset + 3]
+            if alpha > 0:
+                opaque += 1
+                colors.add(raw[offset : offset + 4])
+                if alpha < 255:
+                    semi += 1
+                if x < min_x:
+                    min_x = x
+                if x > max_x:
+                    max_x = x
+                if y < min_y:
+                    min_y = y
+                if y > max_y:
+                    max_y = y
+    opaque_bbox = [min_x, min_y, max_x - min_x + 1, max_y - min_y + 1] if opaque > 0 else None
+
+    x_silhouette_symmetric = True
+    x_color_symmetric = True
+    half_width = width // 2
+    for y in range(height):
+        row_offset = y * width * 4
+        for x in range(half_width):
+            left_off = row_offset + x * 4
+            right_off = row_offset + (width - 1 - x) * 4
+            left_alpha = raw[left_off + 3]
+            right_alpha = raw[right_off + 3]
+            if (left_alpha > 0) != (right_alpha > 0):
+                x_silhouette_symmetric = False
+                x_color_symmetric = False
+                break
+            if left_alpha > 0 and raw[left_off : left_off + 4] != raw[right_off : right_off + 4]:
+                x_color_symmetric = False
+        if not x_silhouette_symmetric:
+            break
 
     # 4-connected isolated pixels
     isolated = 0
@@ -431,6 +464,9 @@ def analyze_advisory(image):
         'opaque_pixels': opaque,
         'semi_transparent_pixels': semi,
         'unique_visible_rgba_colors': len(colors),
+        'opaque_bbox': opaque_bbox,
+        'x_silhouette_symmetric': x_silhouette_symmetric,
+        'x_color_symmetric': x_color_symmetric,
         'isolated_pixels_4conn': isolated,
         'dark_exact_2x2_blocks': double_blocks,
         'components_8conn_count': component_count,
@@ -699,6 +735,294 @@ def patch_draw(source, patch_path, out, *, regions=None, mask=None,
     data = json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
     publish({out: data.encode('utf-8')}, force=force, portable=portable)
     return {**report, 'output': str(out)}
+
+
+def _row_hash4(row_text):
+    return hashlib.sha256(row_text.encode('utf-8')).hexdigest()[:4]
+
+
+def _evaluate_inline_contract(facts, contract_opts):
+    """Evaluate inline render/patch-grid contract flags against analyze_advisory facts."""
+    failures = []
+    max_colors = contract_opts.get('max_colors')
+    if max_colors is not None and facts['unique_visible_rgba_colors'] > max_colors:
+        failures.append(
+            f"unique_visible_rgba_colors={facts['unique_visible_rgba_colors']} exceeds --max-colors {max_colors}"
+        )
+    if contract_opts.get('binary_alpha') and facts['semi_transparent_pixels'] > 0:
+        failures.append(
+            f"semi_transparent_pixels={facts['semi_transparent_pixels']} violates --binary-alpha"
+        )
+    if contract_opts.get('single_component') and facts['components_8conn_count'] != 1:
+        failures.append(
+            f"components_8conn_count={facts['components_8conn_count']} violates --single-component"
+        )
+    if contract_opts.get('no_isolated') and facts['isolated_pixels_4conn'] > 0:
+        failures.append(
+            f"isolated_pixels_4conn={facts['isolated_pixels_4conn']} violates --no-isolated"
+        )
+    if contract_opts.get('x_silhouette_symmetric') and not facts['x_silhouette_symmetric']:
+        failures.append('x_silhouette_symmetric=false violates --x-silhouette-symmetric')
+    return {'passed': not failures, 'failures': failures}
+
+
+def patch_grid(
+    source,
+    patch_path,
+    out,
+    *,
+    regions=None,
+    allow_alpha_change=False,
+    force=False,
+    portable=False,
+    render_out=None,
+    preview_out=None,
+    preview_background='checker',
+    scale=8,
+    contract_opts=None,
+):
+    """Apply atomic region_edits/row_edits to a grid JSON v1 spec with boundary rollback & optional folded render."""
+    import string
+
+    require_pillow()
+    source_path = Path(source)
+    out = _resolved_path(out)
+    outputs = [out]
+    inputs = [source_path, Path(patch_path)]
+    if render_out is not None:
+        render_out = _resolved_path(render_out)
+        outputs.append(render_out)
+    if preview_out is not None:
+        preview_out = _resolved_path(preview_out)
+        outputs.append(preview_out)
+    for target in outputs:
+        _check_input_alias(target, _path_key(target), inputs)
+
+    raw_source = source_path.read_bytes()
+    source_sha = _sha256_bytes(raw_source)
+    spec = parse_json(raw_source.decode('utf-8-sig'), parse_constant=_reject_json_constant)
+    if not isinstance(spec, dict) or spec.get('version') != 1 or spec.get('kind') != 'grid':
+        raise PixelArtError(
+            'patch-grid: source must be a JSON v1 kind: grid spec',
+            hint_doc='references/formats.md',
+        )
+    rows = list(spec.get('rows') or [])
+    if not rows or not all(isinstance(r, str) for r in rows):
+        raise PixelArtError('patch-grid: source rows must be a non-empty list of strings')
+    height = len(rows)
+    width = len(rows[0])
+    if any(len(r) != width for r in rows):
+        raise PixelArtError('patch-grid: source rows have inconsistent lengths')
+
+    patch = parse_json(
+        Path(patch_path).read_text(encoding='utf-8-sig'),
+        parse_constant=_reject_json_constant,
+    )
+    if not isinstance(patch, dict):
+        raise PixelArtError('patch-grid: patch must be a JSON object')
+
+    palette = dict(spec.get('palette') or {})
+    palette_add = patch.get('palette_add')
+    if palette_add is not None:
+        if not isinstance(palette_add, dict):
+            raise PixelArtError('patch-grid: palette_add must be a JSON object')
+        unused_pool = [
+            c for c in string.ascii_uppercase + string.ascii_lowercase + string.digits
+            if c not in palette
+        ]
+        for sym, val in palette_add.items():
+            if not isinstance(sym, str) or len(sym) != 1:
+                raise PixelArtError(f'patch-grid: palette_add key {sym!r} must be a 1-char symbol')
+            if sym in palette:
+                existing_rgba = None if palette[sym] is None else color(palette[sym])
+                incoming_rgba = None if val is None else color(val)
+                if existing_rgba != incoming_rgba:
+                    raise PixelArtError(
+                        f'patch-grid: rolled_back=true palette_add symbol {sym!r} already exists in palette '
+                        f'({palette[sym]!r}); pick an unused 1-char symbol from {unused_pool[:8]} '
+                        'so existing pixels outside your edit region are not recolored.',
+                        fix_hint=f'Pick an unused 1-char symbol from {unused_pool[:8]} in palette_add.',
+                    )
+            palette[sym] = val
+
+    grid_rows = [list(r) for r in rows]
+    applied_regions = 0
+    applied_rows = 0
+
+    for idx, redit in enumerate(patch.get('region_edits') or []):
+        if not isinstance(redit, dict):
+            raise PixelArtError(f'patch-grid: region_edits[{idx}] must be an object')
+        rx = integer(redit.get('x'), f'region_edits[{idx}].x', 0)
+        ry = integer(redit.get('y'), f'region_edits[{idx}].y', 0)
+        erows = redit.get('rows')
+        if not isinstance(erows, list) or not erows or not all(isinstance(r, str) for r in erows):
+            raise PixelArtError(f'patch-grid: region_edits[{idx}].rows must be a non-empty list of strings')
+        rw = len(erows[0])
+        rh = len(erows)
+        if any(len(r) != rw for r in erows):
+            raise PixelArtError(f'patch-grid: region_edits[{idx}].rows must all have equal length')
+        if rx + rw > width or ry + rh > height:
+            raise PixelArtError(
+                f'patch-grid: region_edits[{idx}] ({rx},{ry},{rw},{rh}) exceeds canvas {width}x{height}'
+            )
+        expect_rows = redit.get('expect_rows')
+        if expect_rows is not None:
+            if not isinstance(expect_rows, list) or len(expect_rows) != rh:
+                raise PixelArtError(f'patch-grid: region_edits[{idx}].expect_rows height mismatch')
+            for dy in range(rh):
+                actual_slice = ''.join(grid_rows[ry + dy][rx : rx + rw])
+                if actual_slice != expect_rows[dy]:
+                    raise PixelArtError(
+                        f'patch-grid: rolled_back=true expect_rows mismatch at y={ry + dy}: '
+                        f'expected {expect_rows[dy]!r}, found {actual_slice!r}',
+                        fix_hint='Re-read the current target region before building region_edits.',
+                    )
+        for dy, rtext in enumerate(erows):
+            for dx, ch in enumerate(rtext):
+                if ch not in palette:
+                    raise PixelArtError(
+                        f'patch-grid: rolled_back=true unknown symbol {ch!r} at ({rx + dx},{ry + dy}); '
+                        f'valid palette keys: {sorted(palette.keys())}',
+                        fix_hint='Add missing symbol to palette_add or use an existing palette key.',
+                    )
+                grid_rows[ry + dy][rx + dx] = ch
+        applied_regions += 1
+
+    for idx, row_edit in enumerate(patch.get('row_edits') or []):
+        if not isinstance(row_edit, dict):
+            raise PixelArtError(f'patch-grid: row_edits[{idx}] must be an object')
+        ry = integer(row_edit.get('y'), f'row_edits[{idx}].y', 0)
+        if ry >= height:
+            raise PixelArtError(f'patch-grid: row_edits[{idx}].y={ry} exceeds height {height}')
+        rtext = row_edit.get('row')
+        if not isinstance(rtext, str) or len(rtext) != width:
+            raise PixelArtError(
+                f'patch-grid: row_edits[{idx}].row must be a string of length {width}'
+            )
+        exp_hash = row_edit.get('expect_hash')
+        if exp_hash is not None:
+            cur_hash = _row_hash4(''.join(grid_rows[ry]))
+            if str(exp_hash).lower() != cur_hash:
+                raise PixelArtError(
+                    f'patch-grid: rolled_back=true expect_hash mismatch at y={ry}: '
+                    f'expected {exp_hash!r}, current {cur_hash!r}',
+                    fix_hint='Re-run inspect --grid --row-hashes to obtain current row hashes.',
+                )
+        for dx, ch in enumerate(rtext):
+            if ch not in palette:
+                raise PixelArtError(
+                    f'patch-grid: rolled_back=true unknown symbol {ch!r} at ({dx},{ry}); '
+                    f'valid palette keys: {sorted(palette.keys())}',
+                    fix_hint='Add missing symbol to palette_add or use an existing palette key.',
+                )
+            grid_rows[ry][dx] = ch
+        applied_rows += 1
+
+    if applied_regions == 0 and applied_rows == 0:
+        raise PixelArtError('patch-grid: declare at least one entry in region_edits or row_edits')
+
+    candidate = {**spec, 'palette': palette, 'rows': [''.join(r) for r in grid_rows]}
+    original_image = render(spec)
+    edited_image = render(candidate)
+
+    changed_inside = None
+    changed_outside = None
+    if regions:
+        boundary = verify_edit(edited_image, original_image, regions=regions)
+        changed_rgba_pixels = boundary['changed_rgba_pixels']
+        changed_inside = boundary['changed_inside']
+        changed_outside = boundary['changed_outside']
+        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)['alpha_changed_pixels']
+        if not boundary['valid']:
+            orig_raw = original_image.convert('RGBA').tobytes()
+            edit_raw = edited_image.convert('RGBA').tobytes()
+            bad_coords = []
+            for y in range(height):
+                for x in range(width):
+                    off = (y * width + x) * 4
+                    if orig_raw[off : off + 4] != edit_raw[off : off + 4] and not any(
+                        rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in regions
+                    ):
+                        bad_coords.append([x, y])
+                        if len(bad_coords) >= 3:
+                            break
+                if len(bad_coords) >= 3:
+                    break
+            raise ContractViolationError(
+                f'patch-grid: rolled_back=true edit boundary violated: {boundary["changed_outside"]} pixel(s) '
+                f'outside allowed region(s); sample_violations={bad_coords}',
+                report=boundary,
+                fix_hint='Keep all region_edits coordinates/sizes strictly inside --allow-region.',
+            )
+        if alpha_changed_pixels and not allow_alpha_change:
+            raise ContractViolationError(
+                f'patch-grid: rolled_back=true alpha lock violated: {alpha_changed_pixels} pixel(s) changed alpha; pass --allow-alpha-change if intended',
+                fix_hint='Keep alpha unchanged or pass --allow-alpha-change if silhouette changes are intended.',
+            )
+    else:
+        orig_raw = original_image.convert('RGBA').tobytes()
+        edit_raw = edited_image.convert('RGBA').tobytes()
+        changed_rgba_pixels = sum(
+            1 for i in range(0, len(orig_raw), 4) if orig_raw[i : i + 4] != edit_raw[i : i + 4]
+        )
+        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)['alpha_changed_pixels']
+
+    out_bytes = (json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
+    artifacts = {out: out_bytes}
+    facts = analyze_advisory(edited_image)
+    metadata = layout_record(edited_image)
+    if render_out is not None:
+        artifacts[render_out] = edited_image
+    preview_img = None
+    if preview_out is not None:
+        preview_img = make_preview(
+            edited_image,
+            scale,
+            None if preview_background == 'transparent' else preview_background,
+        )
+        artifacts[preview_out] = preview_img
+    publish(artifacts, force=force, portable=portable)
+
+    result = {
+        'status': 'ok',
+        'rolled_back': False,
+        'base_sha256': source_sha,
+        'output': str(out),
+        'applied_regions': applied_regions,
+        'applied_rows': applied_rows,
+        'changed_rgba_pixels': changed_rgba_pixels,
+        'alpha_changed_pixels': alpha_changed_pixels,
+        **metadata,
+        'advisory': {
+            key: facts[key]
+            for key in (
+                'opaque_pixels',
+                'semi_transparent_pixels',
+                'unique_visible_rgba_colors',
+                'opaque_bbox',
+                'x_silhouette_symmetric',
+                'x_color_symmetric',
+                'components_8conn_count',
+                'isolated_pixels_4conn',
+                'hints',
+            )
+        },
+    }
+    if changed_inside is not None:
+        result['changed_inside'] = changed_inside
+        result['changed_outside'] = changed_outside
+    if render_out is not None:
+        result['render_output'] = str(render_out)
+    if preview_img is not None:
+        result['preview_output'] = str(preview_out)
+        result['preview_size'] = list(preview_img.size)
+        result['preview_background'] = preview_background
+    if contract_opts and any(
+        contract_opts.get(k) is not None and contract_opts.get(k) is not False
+        for k in ('max_colors', 'binary_alpha', 'single_component', 'no_isolated', 'x_silhouette_symmetric')
+    ):
+        result['contract'] = _evaluate_inline_contract(facts, contract_opts)
+    return result
 
 
 def _apply_png_patch(base_image, patch_spec, *, regions=None, mask=None):

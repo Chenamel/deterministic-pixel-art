@@ -252,6 +252,13 @@ function parseSpecWrite(args, body) {
     try {
       const parsed = JSON.parse(body)
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+      if (
+        (Array.isArray(parsed.region_edits) && parsed.region_edits.length > 0) ||
+        (Array.isArray(parsed.row_edits) && parsed.row_edits.length > 0)
+      ) {
+        const title = basenameOf(filePath).replace(/\.json$/iu, '') || 'Pixel Art'
+        return { filePath, title, size: null }
+      }
       if (parsed.version !== 1) return null
       if (parsed.kind === 'grid' && Array.isArray(parsed.rows) && parsed.rows.length > 0 && parsed.palette && typeof parsed.palette === 'object' && !Array.isArray(parsed.palette)) {
         const inferred = typeof parsed.rows[0] === 'string' && parsed.rows[0].length > 0 ? [parsed.rows[0].length, parsed.rows.length] : null
@@ -318,7 +325,7 @@ function toolkitInvocations(command) {
     const python = /(?:^|[\\/])pixelart$/iu.test(script) || tokens.slice(0, scriptIndex).some(isPython)
     if (!python) continue
     const subcommand = tokens[scriptIndex + 1]
-    if (!['render', 'preview', 'inspect', 'deliver', 'rebuild'].includes(subcommand)) continue
+    if (!['render', 'patch-grid', 'preview', 'inspect', 'deliver', 'rebuild'].includes(subcommand)) continue
     const options = tokens.slice(scriptIndex + 2)
     if (options.some(token => token === '-h' || token === '--help')) continue
     const option = name => {
@@ -326,7 +333,7 @@ function toolkitInvocations(command) {
       if (i < 0) return null
       return options[i].includes('=') ? options[i].slice(options[i].indexOf('=') + 1) : options[i + 1] || null
     }
-    const outPath = option('--out')
+    const outPath = (subcommand === 'patch-grid' ? option('--render-out') : null) || option('--out')
     const previewPath = option('--preview')
     found.push({ subcommand, outPath: typeof outPath === 'string' && /\.png$/iu.test(outPath) ? outPath : null, previewPath: typeof previewPath === 'string' && /\.png$/iu.test(previewPath) ? previewPath : null })
   }
@@ -581,9 +588,17 @@ export function applyEvent(state, event) {
           else if (invocation.subcommand === 'render') {
             next = { ...next, renders: next.renders + 1, turnActivity: true }
             next = bump(next, next.renders <= 1 ? 46 : Math.min(88, 52 + next.renders * 7), next.renders <= 1 ? 'rendering' : 'revising', 'rendering the native 1× PNG')
+          } else if (invocation.subcommand === 'patch-grid') {
+            if (invocation.outPath !== null) {
+              next = { ...next, renders: next.renders + 1, turnActivity: true }
+              next = bump(next, next.renders <= 1 ? 46 : Math.min(88, 52 + next.renders * 7), next.renders <= 1 ? 'rendering' : 'revising', 'patching & rendering the 1× PNG')
+            } else {
+              next = { ...next, turnActivity: true }
+              next = bump(next, Math.max(next.percent, 35), 'revising', 'patching the grid spec')
+            }
           } else if (invocation.subcommand === 'preview') next = bump(next, Math.max(next.percent, 74), 'inspecting', 'rendering preview sheet')
         }
-        if (invocations.some(invocation => invocation.subcommand === 'render')) next = { ...next, latestRenderSeq: seq }
+        if (invocations.some(invocation => invocation.subcommand === 'render' || (invocation.subcommand === 'patch-grid' && invocation.outPath !== null))) next = { ...next, latestRenderSeq: seq }
         next = rememberCall(next, callId, { kind: 'toolkit', seq, executor: name, invocations, background: /\b(?:start|background)\b/iu.test(name) || args.background === true })
         return commitState(state, { ...next, lastSeq: seq })
       }
@@ -742,33 +757,42 @@ export function applyEvent(state, event) {
         return commitState(state, { ...withEvidence(armed, seq, 'marker', markers.map(m => m.stage).join(',')), turnActivity: true, lastSeq: seq })
       }
       if (tracked && tracked.kind === 'toolkit' && !tracked.background) {
-        const invocations = (tracked.invocations || []).filter(item => item.subcommand === 'render')
+        const invocations = (tracked.invocations || []).filter(item => item.subcommand === 'render' || item.subcommand === 'patch-grid')
         const reports = cliReports(text)
         for (let index = 0; index < invocations.length; index += 1) {
           const invocation = invocations[index]
           const report = reports[index] || (invocations.length === 1 ? cliReport(text) : null)
-          const reported = report && [report.output, report.png_path, report.path].find(value => typeof value === 'string' && /\.png$/iu.test(value))
+          const reported = report && [report.render_output, report.output, report.png_path, report.path].find(value => typeof value === 'string' && /\.png$/iu.test(value))
           const size = report && validDimensions(report.size) ? report.size : null
           const wasPreview = path => typeof path === 'string' && invocation.previewPath && comparablePath(invocation.previewPath) === comparablePath(path)
+          const resolvedOut = typeof reported === 'string' && !wasPreview(reported) && !isAuxiliary(reported) ? reported : (typeof invocation.outPath === 'string' && !wasPreview(invocation.outPath) ? invocation.outPath : null)
+          if (invocation.subcommand === 'patch-grid' && invocation.outPath === null && resolvedOut !== null) {
+            next = { ...next, renders: next.renders + 1, turnActivity: true, latestRenderSeq: tracked.seq }
+            next = bump(next, next.renders <= 1 ? 46 : Math.min(88, 52 + next.renders * 7), next.renders <= 1 ? 'rendering' : 'revising', 'patching & rendering the 1× PNG')
+          }
           if (tracked.seq < next.latestRenderSeq) continue
-          if (typeof reported === 'string' && !wasPreview(reported) && !isAuxiliary(reported)) next = withPrimary(next, reported, size, next.percent, next.stage, seq)
-          else if (typeof invocation.outPath === 'string' && !wasPreview(invocation.outPath)) next = withPrimary(next, invocation.outPath, size, next.percent, next.stage, seq)
+          if (resolvedOut !== null) next = withPrimary(next, resolvedOut, size, next.percent, next.stage, seq)
         }
         if (next.note === ERROR_RETRY_NOTE) next = { ...next, note: '' }
         return commitState(state, { ...next, lastSeq: seq })
       }
       if (tracked && tracked.kind === 'execution' && !tracked.background && state.armedBy !== null && !['read', 'grep', 'read_image'].includes(tracked.executor)) {
         const renderReports = cliReports(text).filter(
-          report =>
-            typeof report.output === 'string' &&
-            /\.png$/iu.test(report.output) &&
-            !isAuxiliary(report.output) &&
-            validDimensions(report.size) &&
-            typeof report.rgba_sha256 === 'string' &&
-            /^[0-9a-f]{64}$/iu.test(report.rgba_sha256),
+          report => {
+            const pngOut = typeof report.render_output === 'string' ? report.render_output : report.output
+            return (
+              typeof pngOut === 'string' &&
+              /\.png$/iu.test(pngOut) &&
+              !isAuxiliary(pngOut) &&
+              validDimensions(report.size) &&
+              typeof report.rgba_sha256 === 'string' &&
+              /^[0-9a-f]{64}$/iu.test(report.rgba_sha256)
+            )
+          },
         )
         if (renderReports.length > 0 && tracked.seq >= next.latestRenderSeq) {
           for (const report of renderReports) {
+            const pngOut = typeof report.render_output === 'string' ? report.render_output : report.output
             next = { ...next, renders: next.renders + 1, turnActivity: true, latestRenderSeq: tracked.seq }
             next = bump(
               next,
@@ -776,7 +800,7 @@ export function applyEvent(state, event) {
               next.renders <= 1 ? 'rendering' : 'revising',
               'rendering the native 1× PNG',
             )
-            next = withPrimary(next, report.output, report.size, next.percent, next.stage, seq)
+            next = withPrimary(next, pngOut, report.size, next.percent, next.stage, seq)
           }
           if (next.note === ERROR_RETRY_NOTE) next = { ...next, note: '' }
           return commitState(state, { ...next, lastSeq: seq })

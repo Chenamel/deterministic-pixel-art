@@ -73,6 +73,11 @@ def main(argv=None):
     draw.add_argument('--scale', type=int, default=8)
     draw.add_argument('--rules', type=Path)
     draw.add_argument('--force', action='store_true')
+    draw.add_argument('--max-colors', type=int)
+    draw.add_argument('--binary-alpha', action='store_true')
+    draw.add_argument('--single-component', action='store_true')
+    draw.add_argument('--no-isolated', action='store_true')
+    draw.add_argument('--x-silhouette-symmetric', action='store_true')
     preview = commands.add_parser('preview')
     preview.add_argument('--image', type=Path, required=True)
     preview.add_argument('--out', type=Path, required=True)
@@ -103,8 +108,34 @@ def main(argv=None):
     scope.add_argument('--region', type=int, nargs=4, metavar=('X', 'Y', 'W', 'H'))
     scope.add_argument('--cell')
     inspect_cmd.add_argument('--grid', action='store_true')
+    inspect_cmd.add_argument('--row-hashes', action='store_true')
     inspect_cmd.add_argument('--out', type=Path)
     inspect_cmd.add_argument('--force', action='store_true')
+    patch_grid_cmd = commands.add_parser(
+        'patch-grid',
+        help='Atomic scoped local edit on a JSON v1 grid spec with boundary rollback and optional render.',
+    )
+    patch_grid_cmd.add_argument('--spec', type=Path, required=True)
+    patch_grid_cmd.add_argument('--patch', type=Path, required=True)
+    patch_grid_cmd.add_argument('--out', type=Path, required=True)
+    patch_grid_cmd.add_argument(
+        '--allow-region',
+        type=int,
+        nargs=4,
+        action='append',
+        metavar=('X', 'Y', 'W', 'H'),
+    )
+    patch_grid_cmd.add_argument('--allow-alpha-change', action='store_true')
+    patch_grid_cmd.add_argument('--render-out', type=Path)
+    patch_grid_cmd.add_argument('--preview', type=Path)
+    patch_grid_cmd.add_argument('--preview-background', default='checker')
+    patch_grid_cmd.add_argument('--scale', type=int, default=8)
+    patch_grid_cmd.add_argument('--max-colors', type=int)
+    patch_grid_cmd.add_argument('--binary-alpha', action='store_true')
+    patch_grid_cmd.add_argument('--single-component', action='store_true')
+    patch_grid_cmd.add_argument('--no-isolated', action='store_true')
+    patch_grid_cmd.add_argument('--x-silhouette-symmetric', action='store_true')
+    patch_grid_cmd.add_argument('--force', action='store_true')
     ingest_cmd = commands.add_parser(
         'import', help='Lossless decoded 8-bit PNG to an editable JSON v1 spec.'
     )
@@ -208,6 +239,7 @@ def main(argv=None):
         preview,
         review_cmd,
         inspect_cmd,
+        patch_grid_cmd,
         ingest_cmd,
         replace_cmd,
         recolor_cmd,
@@ -342,6 +374,32 @@ def main(argv=None):
                 )
             )
             return 0
+        if args.command == 'patch-grid':
+            from .toolkit import patch_grid
+
+            contract_opts = {
+                'max_colors': args.max_colors,
+                'binary_alpha': args.binary_alpha,
+                'single_component': args.single_component,
+                'no_isolated': args.no_isolated,
+                'x_silhouette_symmetric': args.x_silhouette_symmetric,
+            }
+            report = patch_grid(
+                args.spec,
+                args.patch,
+                args.out,
+                regions=args.allow_region,
+                allow_alpha_change=args.allow_alpha_change,
+                force=args.force,
+                portable=args.portable_output,
+                render_out=args.render_out,
+                preview_out=args.preview,
+                preview_background=args.preview_background,
+                scale=args.scale,
+                contract_opts=contract_opts,
+            )
+            print(json.dumps(report, ensure_ascii=False))
+            return 0
         if args.command == 'inspect':
             from .analysis import inspect_image
 
@@ -357,6 +415,17 @@ def main(argv=None):
                 comparison=read_image(args.compare) if args.compare else None,
                 metadata=read_json(args.metadata) if args.metadata else None,
             )
+            if (
+                args.row_hashes
+                and isinstance(report.get('grid'), dict)
+                and isinstance(report['grid'].get('rows'), list)
+            ):
+                from .toolkit import _row_hash4
+
+                report['row_hashes'] = [
+                    f'{idx:02d}:{_row_hash4(r)}'
+                    for idx, r in enumerate(report['grid']['rows'])
+                ]
             if args.out:
                 publish(
                     {args.out: report}, force=args.force, portable=args.portable_output
@@ -497,20 +566,38 @@ def main(argv=None):
                 else None
             )
             from .metadata import layout_record, encode_png
-            from .toolkit import analyze_advisory
+            from .toolkit import _evaluate_inline_contract, analyze_advisory
 
             metadata = layout_record(image)
             facts = analyze_advisory(image)
             advisory = {
                 key: facts[key]
                 for key in (
+                    'opaque_pixels',
+                    'semi_transparent_pixels',
+                    'unique_visible_rgba_colors',
+                    'opaque_bbox',
+                    'x_silhouette_symmetric',
+                    'x_color_symmetric',
                     'components_8conn_count',
                     'components_8conn_sizes',
                     'components_8conn_bboxes',
                     'isolated_pixels_4conn',
+                    'dark_exact_2x2_blocks',
+                    'perimeter_edge_spikes',
                     'hints',
                 )
             }
+            contract = None
+            contract_opts = {
+                'max_colors': args.max_colors,
+                'binary_alpha': args.binary_alpha,
+                'single_component': args.single_component,
+                'no_isolated': args.no_isolated,
+                'x_silhouette_symmetric': args.x_silhouette_symmetric,
+            }
+            if any(v is not None and v is not False for v in contract_opts.values()):
+                contract = _evaluate_inline_contract(facts, contract_opts)
             artifacts = {
                 args.out: encode_png(image, metadata) if args.embed_metadata else image
             }
@@ -519,16 +606,18 @@ def main(argv=None):
             if args.metadata:
                 artifacts[args.metadata] = metadata
             publish(artifacts, force=args.force, portable=args.portable_output)
-            print(
-                json.dumps(
-                    {
-                        'output': str(args.out.resolve()),
-                        **metadata,
-                        'advisory': advisory,
-                    },
-                    ensure_ascii=False,
-                )
-            )
+            payload = {
+                'output': str(args.out.resolve()),
+                **metadata,
+                'advisory': advisory,
+            }
+            if enlarged is not None:
+                payload['preview_output'] = str(args.preview.resolve())
+                payload['preview_size'] = list(enlarged.size)
+                payload['preview_background'] = args.preview_background
+            if contract is not None:
+                payload['contract'] = contract
+            print(json.dumps(payload, ensure_ascii=False))
         else:
             with Image.open(args.image) as opened:
                 image = opened.copy()
@@ -550,7 +639,40 @@ def main(argv=None):
             )
         return 0
     except (PixelArtError, OSError, ValueError, UnidentifiedImageError) as exc:
-        print(json.dumps({'error': str(exc)}, ensure_ascii=False), file=sys.stderr)
+        msg = str(exc)
+        err = {'error': msg}
+        fix_hint = getattr(exc, 'fix_hint', None)
+        hint_doc = getattr(exc, 'hint_doc', None)
+        if fix_hint is None:
+            low = msg.lower()
+            if (
+                'refusing to overwrite' in low
+                or 'output already exists' in low
+                or 'use --force' in low
+            ):
+                fix_hint = 'Use a new candidate output filename, or pass --force if replacement is explicitly intended.'
+            elif (
+                'hard link' in low
+                or 'cross-device' in low
+                or ('link' in low and 'portable' in low)
+            ):
+                fix_hint = 'Pass --portable-output (or set PIXELART_PORTABLE_OUTPUT=1) on filesystems that reject hard links.'
+                hint_doc = hint_doc or 'references/workflows.md'
+            elif 'unknown' in low and ('symbol' in low or 'palette' in low):
+                fix_hint = 'Ensure every character in rows exists in palette (use null for transparent, e.g. ".": null).'
+                hint_doc = hint_doc or 'references/formats.md'
+            elif 'row' in low and ('length' in low or 'width' in low or 'same' in low):
+                fix_hint = (
+                    'Ensure every string in rows has the exact same character count.'
+                )
+                hint_doc = hint_doc or 'references/formats.md'
+            elif 'palette' in low or 'version' in low or 'kind' in low:
+                hint_doc = hint_doc or 'references/formats.md'
+        if fix_hint:
+            err['fix_hint'] = fix_hint
+        if hint_doc:
+            err['hint_doc'] = hint_doc
+        print(json.dumps(err, ensure_ascii=False), file=sys.stderr)
         return 2
 
 

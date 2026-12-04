@@ -91,14 +91,37 @@ python <skill>/scripts/recipes/asset_toolkit.py deliver --source <skill>/assets/
 python <skill>/scripts/recipes/asset_toolkit.py rebuild --input ./out/toolkit-gem.zip --out-dir ./out/toolkit-rebuilt
 ```
 
-### 示例 3：按区域无损改色或局部修补 `draw` 指令
+### 示例 3：按区域无损改色或局部修补 `grid` / `draw` 指令
 
 ```text
+python <skill>/scripts/pixel_art.py patch-grid --spec chest.json --patch patch.json --allow-region 12 14 8 8 --out chest-edited.json --render-out chest-edited.png --preview chest-edited-6x.png --preview-background 172033 --scale 6
 python <skill>/scripts/pixel_art.py recolor --help
 python <skill>/scripts/recipes/asset_toolkit.py patch-draw --help
 ```
 
 完整文档、规范格式与更多示例请在安装后查看 `<skill>/SKILL.md` 及 `<skill>/references/formats.md`、`<skill>/references/toolkit.md`、`<skill>/references/workflows.md`。
+
+---
+
+## 日常对话触发示例 / Natural-language trigger examples
+
+安装完整 Skill 后，可在对话中直接用自然语言触发（适合需要像素级精准控制而非 AI 模糊生图的场景）：
+
+1. **小图标创作**：“画一个 16×16 透明背景像素风红药水瓶，软木塞、红色药液、左上高光，颜色数 ≤ 8、二值 alpha、左右轮廓对称、单连通体、无孤立杂点。”
+2. **斜向武器精灵**：“画一个 24×24 斜 45° 铁剑图标，银色剑刃、金色护手、棕色缠柄、深色描边，输出原图与 `#172033` 背景 6× 预览。”
+3. **`grid` JSON 局部改图**：“只把 `chest.json` 里 `x=[12..19], y=[14..21]` 的锁改成青色水晶锁，区域外保持一像素不变（使用 `patch-grid`）。”
+4. **现有 PNG 局部改色**：“只把这张提灯 PNG 玻璃区域改成琥珀色，外框和透明背景保持字节级不变（使用 `recolor`）。”
+5. **多道具 UI 图集组装**：“制作 6 个 32×32 旅行道具并组装成 192×160 命名物品栏面板，附带可编辑源文件。”
+6. **规范化交付打包**：“把做好的 `asset.json` 用 `deliver` 打包成可离线重建的 `result.zip`，并用 `rebuild` 验证像素一致。”
+
+---
+
+## 实用技巧与常见反模式 / Practical tips & anti-patterns
+
+- **一条龙 `render` 内联契约**：生成图标后直接在 `render` 中加 `--max-colors N --binary-alpha --single-component --no-isolated --x-silhouette-symmetric`，无需额外手写校验脚本或重复调用 `inspect` / `validate`。
+- **局部改图优先用 `patch-grid` / `recolor`**：对 32×32 及以上 `grid` JSON 做局部修改时，使用 `patch-grid --allow-region X Y W H --render-out ... --preview ...` 一次完成补丁、防越界原子回滚与预览渲染，切勿整文件重写。
+- **不要自动加 `--force`**：若输出文件已存在，优先另存新候选版本（如 `v02`）再对比，避免误覆盖已验收产物。
+- **数字校验必须配合视觉看图**：即使 `contract.passed` 为 `true`，也应打开生成的最近邻放大预览图确认轮廓、比例与可读性。
 
 ---
 

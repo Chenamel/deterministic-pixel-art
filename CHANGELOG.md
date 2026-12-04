@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 (2026-12-04)
+
+- **Workflow folding on `render`:** Added inline contract flags (`--max-colors`, `--binary-alpha`, `--single-component`, `--no-isolated`, `--x-silhouette-symmetric`), expanded `advisory` (`opaque_bbox`, `x_silhouette_symmetric`, `x_color_symmetric`, `unique_visible_rgba_colors`, `semi_transparent_pixels`), and preview receipt metadata (`preview_output`, `preview_size`, `preview_background`) directly in `render` stdout JSON.
+- **Scoped atomic `grid` patching (`patch-grid`):** Added `pixel_art.py patch-grid` (and `pixelart.toolkit.patch_grid`) supporting `region_edits`, `row_edits` with 4-hex row hashes (`inspect --grid --row-hashes`), color-normalized `palette_add` collision guards, in-memory boundary/alpha rollback with `sample_violations`, and folded `--render-out` / `--preview` output.
+- **Structured `fix_hint` & zero-discovery `SKILL.md`:** Added structured `fix_hint` / `hint_doc` fields on `PixelArtError` / `ContractViolationError` and updated `SKILL.md` with the 1-shot `render` and `patch-grid` workflows.
+- **DSH `0.2.0` & `0.2.1`:** `0.2.0` introduced the host-projected 1× Pixel Preview studio; `0.2.1` bundles Skill `v1.5.0` and adds native `pixelArt` projection tracking for `patch-grid` and `--render-out`.
+- See [docs/releases/v1.5.0.md](docs/releases/v1.5.0.md) ([简体中文](docs/releases/v1.5.0.zh-CN.md)) for release checksums and package status.
+
 ## 1.4.1 (2026-11-29)
 
 - **Scoped `draw` patching:** Added `asset_toolkit.py patch-draw` and `pixelart.toolkit.patch_draw` to edit or replace draw operations in `asset_toolkit.json` by label, index, or tag without rewriting the full spec, plus top-level Python helper re-exports on `pixel_art`.

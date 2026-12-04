@@ -1,6 +1,6 @@
-"""Install the Deterministic Pixel Art Skill from its pinned v1.4.1 release or a verified local ZIP.
+"""Install the Deterministic Pixel Art Skill from its pinned v1.5.0 release or a verified local ZIP.
 
-从固定版本 v1.4.1 的官方 GitHub Release 或已验证的本地 ZIP 压缩包安装完整 Skill。
+从固定版本 v1.5.0 的官方 GitHub Release 或已验证的本地 ZIP 压缩包安装完整 Skill。
 """
 
 import argparse
@@ -18,9 +18,9 @@ import zipfile
 
 ARCHIVE_URL = (
     "https://github.com/Chenamel/deterministic-pixel-art/releases/download/"
-    "v1.4.1/deterministic-pixel-art-v1.4.1.zip"
+    "v1.5.0/deterministic-pixel-art-v1.5.0.zip"
 )
-ARCHIVE_SHA256 = "d6a77c0696134b1419470ff36bef5adb24cdb8cf9233323f0b1e24a2c5ba2671"
+ARCHIVE_SHA256 = "367eab68aa801f229abd9a201d107ccec053eb4d9bcc06247b178a3ba28b4292"
 ARCHIVE_ROOT = "deterministic-pixel-art/"
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_UNPACKED_BYTES = 16 * 1024 * 1024
@@ -40,7 +40,7 @@ def _verify_archive_bytes(data):
     if digest != ARCHIVE_SHA256:
         raise ValueError(
             f"Release archive SHA-256 mismatch: {digest} (expected {ARCHIVE_SHA256}) / "
-            "发行包 SHA-256 校验失败，请重新下载官方 v1.4.1 压缩包。"
+            "发行包 SHA-256 校验失败，请重新下载官方 v1.5.0 压缩包。"
         )
     return data
 
@@ -85,8 +85,8 @@ def download_archive(url=ARCHIVE_URL, retries=DEFAULT_RETRIES, timeout=DEFAULT_T
 
     raise OSError(
         f"Failed to download {url} after {retries + 1} attempt(s): {last_error} | "
-        "下载失败：若国内访问 GitHub 受限，可先通过浏览器手动下载 deterministic-pixel-art-v1.4.1.zip，"
-        "再执行 python install.py --archive ./deterministic-pixel-art-v1.4.1.zip --destination <目录> 离线校验安装。"
+        "下载失败：若国内访问 GitHub 受限，可先通过浏览器手动下载 deterministic-pixel-art-v1.5.0.zip，"
+        "再执行 python install.py --archive ./deterministic-pixel-art-v1.5.0.zip --destination <目录> 离线校验安装。"
     ) from last_error
 
 
@@ -171,8 +171,8 @@ def install(destination, archive_path=None, url=ARCHIVE_URL, retries=DEFAULT_RET
 def main():
     parser = argparse.ArgumentParser(
         description=(
-            "Install Deterministic Pixel Art v1.4.1 with pinned SHA-256 verification. / "
-            "校验安装 Deterministic Pixel Art v1.4.1（支持自动重试与本地 ZIP 离线安装）。"
+            "Install Deterministic Pixel Art v1.5.0 with pinned SHA-256 verification. / "
+            "校验安装 Deterministic Pixel Art v1.5.0（支持自动重试与本地 ZIP 离线安装）。"
         )
     )
     parser.add_argument(
@@ -185,7 +185,7 @@ def main():
         "--archive",
         type=Path,
         default=None,
-        help="Optional local deterministic-pixel-art-v1.4.1.zip for offline install (still verifies SHA-256). / 可选本地官方 ZIP，离线安装并同样校验 SHA-256。",
+        help="Optional local deterministic-pixel-art-v1.5.0.zip for offline install (still verifies SHA-256). / 可选本地官方 ZIP，离线安装并同样校验 SHA-256。",
     )
     parser.add_argument(
         "--url",
@@ -215,7 +215,7 @@ def main():
         )
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         parser.exit(2, f"Installation failed / 安装失败: {error}\n")
-    print(f"Installed Deterministic Pixel Art v1.4.1 to / 已成功安装至: {installed}")
+    print(f"Installed Deterministic Pixel Art v1.5.0 to / 已成功安装至: {installed}")
     print(f"Next / 下一步: python -m pip install -r \"{installed / 'requirements.txt'}\"")
     print(f"Guide / 使用说明: \"{installed / 'SKILL.md'}\"")
 

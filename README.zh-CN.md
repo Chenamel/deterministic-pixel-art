@@ -3,9 +3,9 @@
 [English](README.md) · [MIT](LICENSE) · [版本下载](https://github.com/Chenamel/deterministic-pixel-art/releases) · [AI 安装指南](INSTALL.md) · [更新日志](CHANGELOG.md)
 
 [![最新版本](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
-[![main 分支检查](https://img.shields.io/github/actions/workflow/status/Chenamel/deterministic-pixel-art/test.yml?branch=main&style=flat-square&label=checks)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
+[![main 分支检查](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](INSTALL.md)
-[![MIT 许可证](https://img.shields.io/github/license/Chenamel/deterministic-pixel-art?style=flat-square)](LICENSE)
+[![MIT 许可证](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/header-zh-CN-dark.png">
@@ -21,7 +21,7 @@
 
 [可编辑旅行用品示范](demos/travel-kit/README.md) · [原尺寸 UI PNG](demos/travel-kit/assets/ui.png) · [命名物品图集](demos/travel-kit/assets/after.json)。六件 32×32 原创道具与 192×160 静态物品栏组合示例，附带可编辑源文件与最近邻放大预览。
 
-**当前最新稳定版：v1.4.1** — [下载 Skill ZIP 或 DSH 插件](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [作品展示与反馈](https://github.com/Chenamel/deterministic-pixel-art/discussions/30)。新增局部绘制指令补丁（`patch-draw`）、更多 `Canvas` 绘图/翻转辅助方法、免 `__pycache__` 污染的 CLI 运行、单件素材一站打包及防呆检查。
+**当前最新稳定版：v1.5.0** — [下载 Skill ZIP 或 DSH 插件](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [作品展示与反馈](https://github.com/Chenamel/deterministic-pixel-art/discussions/30)。新增 `render` 内联契约校验、支持边界原子回滚与改渲合一的局部网格补丁（`patch-grid`）、结构化 CLI `fix_hint` 纠偏提示，以及 DSH `0.2.1` 对 `patch-grid` 的实时 Pixel Preview 追踪。
 
 ## 直接交给 AI 使用
 

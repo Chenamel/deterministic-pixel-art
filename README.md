@@ -3,9 +3,9 @@
 [简体中文](README.zh-CN.md) · [MIT](LICENSE) · [Releases](https://github.com/Chenamel/deterministic-pixel-art/releases) · [AI Install Guide](INSTALL.md) · [Changelog](CHANGELOG.md)
 
 [![Release](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
-[![Main branch checks](https://img.shields.io/github/actions/workflow/status/Chenamel/deterministic-pixel-art/test.yml?branch=main&style=flat-square&label=checks)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
+[![Main branch checks](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](INSTALL.md)
-[![MIT license](https://img.shields.io/github/license/Chenamel/deterministic-pixel-art?style=flat-square)](LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/header-en-dark.png">
@@ -21,7 +21,7 @@ Create game icons, sprites, inventory UI, and multi-item sprite sheets that alwa
 
 [Travel kit demo](demos/travel-kit/README.md) · [Native UI PNG](demos/travel-kit/assets/ui.png) · [Item atlas source](demos/travel-kit/assets/after.json). Six 32×32 items combined into a 192×160 inventory UI with matching editable specs and previews.
 
-**Latest stable release: v1.4.1** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Adds scoped draw-operation patching (`patch-draw`), expanded `Canvas` drawing/transform helpers, bytecode-free Skill CLIs, one-step delivery bundles, and built-in checks that spot stray pixels or broken tiny parts.
+**Latest stable release: v1.5.0** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Adds inline `render` contract checks, atomic scoped `grid` patching (`patch-grid`) with boundary rollback and folded preview rendering, structured CLI `fix_hint` guidance, and DSH `0.2.1` `Pixel Preview` tracking for `patch-grid`.
 
 ## Use with an AI agent
 

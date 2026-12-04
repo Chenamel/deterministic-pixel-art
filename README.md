@@ -15,26 +15,35 @@
 
 **Let AI agents draw crisp, hard-edged pixel art—and edit only the part you asked to change.**
 
-Create game icons, sprites, inventory UI, and multi-item sprite sheets that always come back with editable sources, native-size PNGs, and enlarged previews. When updating an existing PNG, only your chosen region or color changes—the surrounding pixels and transparent background stay untouched.
+Create game icons, sprites, inventory UI, and multi-item sprite sheets that always come back with editable sources, native-size PNGs, and enlarged previews.
+
+- **Hard-edged native grids, never AI blur:** Direct integer grids and drawing primitives with exact nearest-neighbor scaling.
+- **Editable source alongside every PNG:** Every generated asset keeps its JSON v1 spec (`grid`, `draw`, or `atlas`) for deterministic iteration.
+- **Zero-drift scoped edits:** Atomic `patch-grid`, `patch-draw`, and `png-native` updates modify only declared regions or palette entries—surrounding pixels and alpha stay untouched.
 
 ![Original travel kit: six 32px items with glass, paper, leather and metal materials, composed into an inventory panel](demos/travel-kit/assets/overview.png)
 
 [Travel kit demo](demos/travel-kit/README.md) · [Native UI PNG](demos/travel-kit/assets/ui.png) · [Item atlas source](demos/travel-kit/assets/after.json). Six 32×32 items combined into a 192×160 inventory UI with matching editable specs and previews.
 
+![Travel kit before and after replacing only the lantern glass, with the exact changed-pixel mask](demos/travel-kit/assets/scoped-edit.png)
+
+Here only **106 pixels inside the lantern cell changed—zero outside**. The lantern's frame, atlas coordinates, and the other five items stay identical. Try [the named-item replacement walkthrough](demos/travel-kit/README.md#replace-one-named-item) or [recolor one grid shade](docs/usage.md#change-one-grid-color).
+
 **Latest stable release: v1.5.0** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Adds inline `render` contract checks, atomic scoped `grid` patching (`patch-grid`) with boundary rollback and folded preview rendering, structured CLI `fix_hint` guidance, and DSH `0.2.1` `Pixel Preview` tracking for `patch-grid`.
 
 ## Use with an AI agent
 
-Paste this message to any AI assistant that has terminal and file access:
+1. **Any AI agent (Codex, Claude Code, Antigravity, Cursor)** — Paste this message to an assistant with terminal and file access:
 
 > Read <https://github.com/Chenamel/deterministic-pixel-art/blob/main/INSTALL.md> and install deterministic-pixel-art from the latest stable release. Check that it supports my task, then generate a small sample PNG to confirm the setup works.
 
-Once installed, you can drive everything in plain language—for example:
+Once installed, drive everything in plain language—for example:
 - *"Make a 32×32 brass compass icon on a transparent background with crisp lighting on `#172033`, and keep the editable source."*
 - *"Create six matching 32×32 travel items and arrange them into a small inventory panel."*
 - *"Recolor only the lantern glass in this PNG to amber while keeping the outline and everything else unchanged."*
 
-See the [AI Installation Guide](INSTALL.md) for virtual-environment setup and optional `npx skills` commands. If you use **DSH**, follow the [DSH quick-start](integrations/dsh/README.md) to install `0.1.6` via npm or the release archive and chat right away.
+2. **DSH (DeepSeek Harness) plugin (`0.2.1`)** — Follow the [DSH quick-start](integrations/dsh/README.md) to install via npm (`dsh-skill-deterministic-pixel-art@0.2.1`) or the release archive with live `Pixel Preview` tracking.
+3. **Virtual env & `npx skills`** — See the [AI Installation Guide](INSTALL.md) for isolated `.venv` setup and optional `npx skills` commands.
 
 ## Use from the command line
 
@@ -70,10 +79,6 @@ This creates a native **16×16 PNG** and a **128×128 nearest-neighbor preview**
 | Minecraft-style UI slots | [Optional Minecraft guide](skill/deterministic-pixel-art/references/minecraft.md) |
 
 See [more command examples](docs/usage.md) for scoped color replacements, [the format reference](skill/deterministic-pixel-art/references/formats.md) if you write your own generators, and [the browser UI demo](demos/pixel-ui/README.md) for checking real font fit and hover states.
-
-![Travel kit before and after replacing only the lantern glass, with the exact changed-pixel mask](demos/travel-kit/assets/scoped-edit.png)
-
-Here only **106 pixels inside the lantern cell changed—zero outside**. The lantern's frame, atlas coordinates, and the other five items stay identical. Try [the named-item replacement walkthrough](demos/travel-kit/README.md#replace-one-named-item) or [recolor one grid shade](docs/usage.md#change-one-grid-color).
 
 ## What to keep in mind
 

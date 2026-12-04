@@ -15,17 +15,25 @@
 
 **让 AI 稳定画出硬边像素图、图标与 UI，并且只改你让改的那一块。**
 
-无论是从零画游戏道具、人物精灵、物品栏界面，还是修改一张现有 PNG 里的某个部位，这套工具都能同时交付可二次编辑的源文件、原尺寸图和放大预览；局部改色或微调时，未选中区域的像素和透明背景保持一像素不动。
+无论是从零画游戏道具、人物精灵、物品栏界面，还是修改一张现有 PNG 里的某个部位，都能同时交付可二次编辑的源文件、原尺寸图和放大预览。
+
+- **原生像素网格直出，告别 AI 涂抹发糊**：基于整数网格与绘图原语精确落点，最近邻整数倍放大。
+- **每张 PNG 同步交付可编辑源文件**：保留对应的 JSON v1 规格（`grid` / `draw` / `atlas`），随时二次迭代。
+- **精确局部修改，范围外零像素偏移**：通过 `patch-grid`、`patch-draw` 与 `png-native` 原子校验边界，未选中区域一像素不动。
 
 ![原创旅行用品：六件32px物品，表现玻璃、纸张、皮革与金属材质，并组合成完整物品栏](demos/travel-kit/assets/overview.png)
 
 [可编辑旅行用品示范](demos/travel-kit/README.md) · [原尺寸 UI PNG](demos/travel-kit/assets/ui.png) · [命名物品图集](demos/travel-kit/assets/after.json)。六件 32×32 原创道具与 192×160 静态物品栏组合示例，附带可编辑源文件与最近邻放大预览。
 
+![旅行用品图集修改前后，只替换提灯玻璃配色，并显示准确的变更像素蒙版](demos/travel-kit/assets/scoped-edit.png)
+
+上面这个例子**只改动了提灯那一格里的 106 个像素，范围外零改动**——外框、图集坐标和另外五件道具完全保持原样。你可以跟着走一遍 [命名单格替换示例](demos/travel-kit/README.md#replace-one-named-item)，或先试 [小网格换色](docs/usage.zh-CN.md#修改网格的一种颜色)。
+
 **当前最新稳定版：v1.5.0** — [下载 Skill ZIP 或 DSH 插件](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [作品展示与反馈](https://github.com/Chenamel/deterministic-pixel-art/discussions/30)。新增 `render` 内联契约校验、支持边界原子回滚与改渲合一的局部网格补丁（`patch-grid`）、结构化 CLI `fix_hint` 纠偏提示，以及 DSH `0.2.1` 对 `patch-grid` 的实时 Pixel Preview 追踪。
 
 ## 直接交给 AI 使用
 
-把下面这段话发给任何支持终端和文件读写的 AI 助手（Codex、Claude Code、Antigravity、Cursor 等）：
+1. **通用 AI 助手（Codex、Claude Code、Antigravity、Cursor 等）** — 把下面这段话发给支持终端和文件读写的 AI：
 
 > 请读取 <https://github.com/Chenamel/deterministic-pixel-art/blob/main/INSTALL.md>，从最新稳定版安装 deterministic-pixel-art。先确认它支持我要做的任务，再生成一张示例 PNG 确认安装正常。
 
@@ -34,7 +42,8 @@
 - “画六个 32×32 的旅行道具，统一光影和配色，拼进一个小型物品栏，并保留源文件。”
 - “只把这张 PNG 里提灯玻璃改成琥珀色，外框和其余区域保持原样。”
 
-需要自定义 Python 虚拟环境或 `npx skills` 快捷方式可看 [AI 安装指南](INSTALL.md)。如果你使用的是 **DSH**，直接看 [DSH 上手指南](integrations/dsh/README.zh-CN.md) 安装 `0.1.6` 即可在对话里直接调用。
+2. **DSH（DeepSeek Harness）插件（`0.2.1`）** — 直接看 [DSH 上手指南](integrations/dsh/README.zh-CN.md)，通过 npm（`dsh-skill-deterministic-pixel-art@0.2.1`）或 Release 压缩包安装即可在对话里使用，并支持实时 `Pixel Preview` 追踪。
+3. **虚拟环境与 `npx skills`** — 需要自定义 Python 虚拟环境或 `npx skills` 快捷方式可看 [AI 安装指南](INSTALL.md)。
 
 ## 通过命令行使用
 
@@ -70,10 +79,6 @@ python src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png 
 | Minecraft 风格槽位与界面 | [Minecraft 风格专项指南](skill/deterministic-pixel-art/references/minecraft.md) |
 
 想查更多局改命令可以看 [命令示例](docs/usage.zh-CN.md)；需要自己写 Python 生成脚本可以看 [JSON v1 与 Python API](skill/deterministic-pixel-art/references/formats.md)；要做真实字体和按钮交互检验可以看 [浏览器 UI 演示](demos/pixel-ui/README.md)。
-
-![旅行用品图集修改前后，只替换提灯玻璃配色，并显示准确的变更像素蒙版](demos/travel-kit/assets/scoped-edit.png)
-
-上面这个例子**只改动了提灯那一格里的 106 个像素，范围外零改动**——外框、图集坐标和另外五件道具完全保持原样。你可以跟着走一遍 [命名单格替换示例](demos/travel-kit/README.md#replace-one-named-item)，或先试 [小网格换色](docs/usage.zh-CN.md#修改网格的一种颜色)。
 
 ## 适用范围与使用注意
 

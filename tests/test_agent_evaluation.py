@@ -7,11 +7,14 @@ import tempfile
 import unittest
 
 from PIL import Image
-from pixelart import image_to_spec
-from tools.build_agent_eval import fixtures
-from tools.evaluate_agent_results import evaluate
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / 'src') not in sys.path:
+    sys.path.insert(0, str(ROOT / 'src'))
+
+from pixelart import image_to_spec  # noqa: E402
+from tools.build_agent_eval import fixtures  # noqa: E402
+from tools.evaluate_agent_results import evaluate  # noqa: E402
 
 
 def save(path,data):path.write_text(json.dumps(data),encoding='utf-8')

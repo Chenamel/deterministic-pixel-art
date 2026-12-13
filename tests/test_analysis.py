@@ -1,13 +1,17 @@
 import json
 from pathlib import Path
+import sys
 import unittest
 
 from PIL import Image
-from pixelart import PixelArtError, inspect_image, render
-from pixelart.metadata import layout_record
-from pixelart.review import review
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / 'src') not in sys.path:
+    sys.path.insert(0, str(ROOT / 'src'))
+
+from pixelart import PixelArtError, inspect_image, render  # noqa: E402
+from pixelart.metadata import layout_record  # noqa: E402
+from pixelart.review import review  # noqa: E402
 
 
 class AnalysisTests(unittest.TestCase):

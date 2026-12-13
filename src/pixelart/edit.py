@@ -1,9 +1,13 @@
 """Explicit pixel edits and raw RGBA edit-boundary verification."""
+from array import array
 from copy import deepcopy
 from collections.abc import Mapping
-from PIL import Image,ImageDraw
-from .core import PixelArtError,color,dimensions
+import sys
+from PIL import Image, ImageChops, ImageDraw
+from .core import PixelArtError, color, dimensions
 from .context import _box
+
+_NZ_LUT = [0] + [255] * 255
 
 
 def _check_edit_image(image, where):
@@ -48,7 +52,7 @@ def _allowed_mask(size,regions,mask,where):
         if mask.mode in ('RGBA','LA'):channel=mask.getchannel('A')
         elif mask.mode in ('L','1'):channel=mask.convert('L')
         else:raise PixelArtError(f'{where}.mask: use L/1 intensity or RGBA/LA alpha')
-        allowed.paste(255,(0,0),channel.point(lambda v:255 if v else 0))
+        allowed.paste(255,(0,0),channel.point(_NZ_LUT))
     return allowed
 
 
@@ -66,31 +70,67 @@ def recolor_image(image,mapping,*,regions=None,mask=None):
     if not isinstance(pairs,(list,tuple)) or not pairs:
         raise PixelArtError('recolor.mapping: expected a nonempty mapping or list of color pairs')
     lookup={};records=[]
+    byteorder=sys.byteorder
     for index,pair in enumerate(pairs):
         if not isinstance(pair,(list,tuple)) or len(pair)!=2:
             raise PixelArtError(f'recolor.mapping[{index}]: expected source and target colors')
         source=bytes(color(pair[0]));target=bytes(color(pair[1]))
-        if source in lookup:
+        source_u32=int.from_bytes(source,byteorder);target_u32=int.from_bytes(target,byteorder)
+        if source_u32 in lookup:
             raise PixelArtError(f'recolor.mapping[{index}]: duplicate source RGBA {source.hex().upper()}')
-        lookup[source]=(target,index)
+        lookup[source_u32]=(target_u32,index)
         records.append(dict(source=source.hex().upper(),target=target.hex().upper(),
                             matched_pixels=0,changed_rgba_pixels=0))
     allowed=_allowed_mask(image.size,regions,mask,'recolor')
-    permissions=allowed.tobytes();raw=image.convert('RGBA').tobytes();result=bytearray(raw)
+    allowed_pixels=allowed.histogram()[255]
+    rgba=image if image.mode=='RGBA' else image.convert('RGBA')
+    out_arr=array('I')
+    out_arr.frombytes(rgba.tobytes())
     changed=0
-    for index,permission in enumerate(permissions):
-        if not permission:continue
-        offset=index*4;source=raw[offset:offset+4];replacement=lookup.get(source)
-        if replacement is None:continue
-        target,record_index=replacement;record=records[record_index]
-        record['matched_pixels']+=1
-        if source!=target:
-            result[offset:offset+4]=target
-            record['changed_rgba_pixels']+=1;changed+=1
-    candidate=Image.frombytes('RGBA',image.size,bytes(result))
+    matched_counts=[0]*len(records)
+    changed_counts=[0]*len(records)
+    bbox=allowed.getbbox()
+    if bbox is not None:
+        w=image.width
+        bx0,by0,bx1,by1=bbox
+        bw=bx1-bx0
+        bh=by1-by0
+        lookup_get=lookup.get
+        if allowed_pixels==bw*bh:
+            for y in range(by0,by1):
+                row_start=y*w+bx0
+                for idx in range(row_start,row_start+bw):
+                    src=out_arr[idx]
+                    repl=lookup_get(src)
+                    if repl is not None:
+                        tgt,rec_idx=repl
+                        matched_counts[rec_idx]+=1
+                        if src!=tgt:
+                            out_arr[idx]=tgt
+                            changed_counts[rec_idx]+=1
+                            changed+=1
+        else:
+            permissions=allowed.tobytes()
+            for y in range(by0,by1):
+                row_start=y*w+bx0
+                for idx in range(row_start,row_start+bw):
+                    if not permissions[idx]:continue
+                    src=out_arr[idx]
+                    repl=lookup_get(src)
+                    if repl is not None:
+                        tgt,rec_idx=repl
+                        matched_counts[rec_idx]+=1
+                        if src!=tgt:
+                            out_arr[idx]=tgt
+                            changed_counts[rec_idx]+=1
+                            changed+=1
+    for record,m_count,c_count in zip(records,matched_counts,changed_counts):
+        record['matched_pixels']=m_count
+        record['changed_rgba_pixels']=c_count
+    candidate=Image.frombytes('RGBA',image.size,out_arr.tobytes())
     report=dict(version=1,operation='recolor',size=list(image.size),
-        allowed_pixels=sum(v>0 for v in permissions),mappings=records,
-        matched_pixels=sum(record['matched_pixels'] for record in records),
+        allowed_pixels=allowed_pixels,mappings=records,
+        matched_pixels=sum(matched_counts),
         changed_rgba_pixels=changed,no_op=changed==0,
         unmatched_sources=[record['source'] for record in records if not record['matched_pixels']],
         note='Exact scoped RGBA replacement; no object identification or aesthetic acceptance. '
@@ -109,17 +149,33 @@ def verify_edit(image,comparison,*,regions=None,mask=None):
     _check_edit_image(comparison, 'verify.compare')
     if image.size!=comparison.size:raise PixelArtError('verify: comparison dimensions must match')
     allowed=_allowed_mask(image.size,regions,mask,'verify')
-    raw=image.convert('RGBA').tobytes();old=comparison.convert('RGBA').tobytes();permissions=allowed.tobytes()
-    changed=outside=0;samples=[];x0=image.width;y0=image.height;x1=y1=0
-    for i in range(len(permissions)):
-        if raw[i*4:i*4+4]==old[i*4:i*4+4]:continue
-        changed+=1
-        if permissions[i]:continue
-        outside+=1;x=i%image.width;y=i//image.width
-        x0=min(x0,x);y0=min(y0,y);x1=max(x1,x+1);y1=max(y1,y+1)
-        if len(samples)<64:samples.append([x,y])
+    allowed_pixels=allowed.histogram()[255]
+    rgba=image if image.mode=='RGBA' else image.convert('RGBA')
+    comp=comparison if comparison.mode=='RGBA' else comparison.convert('RGBA')
+    dr,dg,db,da=ImageChops.difference(rgba,comp).split()
+    any_diff=ImageChops.lighter(ImageChops.lighter(dr,dg),ImageChops.lighter(db,da)).point(_NZ_LUT)
+    changed=any_diff.histogram()[255]
+    outside_mask=ImageChops.subtract(any_diff,allowed)
+    outside=outside_mask.histogram()[255]
+    samples=[]
+    outside_bbox=None
+    if outside:
+        bbox=outside_mask.getbbox()
+        if bbox is not None:
+            bx0,by0,bx1,by1=bbox
+            outside_bbox=[bx0,by0,bx1-bx0,by1-by0]
+            bw=bx1-bx0
+            crop_bytes=outside_mask.crop(bbox).tobytes()
+            for ry in range(by1-by0):
+                row=crop_bytes[ry*bw:(ry+1)*bw]
+                pos=row.find(255)
+                while pos!=-1:
+                    samples.append([bx0+pos,by0+ry])
+                    if len(samples)>=64:break
+                    pos=row.find(255,pos+1)
+                if len(samples)>=64:break
     return dict(version=1,valid=outside==0,changed_rgba_pixels=changed,
-        changed_inside=changed-outside,changed_outside=outside,allowed_pixels=sum(v>0 for v in permissions),
-        outside_bbox=[x0,y0,x1-x0,y1-y0] if outside else None,outside_samples=samples,
+        changed_inside=changed-outside,changed_outside=outside,allowed_pixels=allowed_pixels,
+        outside_bbox=outside_bbox,outside_samples=samples,
         omitted_outside_samples=max(0,outside-len(samples)),
         note='Exact edit boundary only; does not judge appearance, object identity or state meaning.')

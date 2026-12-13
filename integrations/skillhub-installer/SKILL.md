@@ -14,7 +14,7 @@ tags: [pixel-art, image-editing, python, deterministic, sprites]
 
 本 SkillHub 入口只包含纯文本安装说明（`SKILL.md`）与校验安装脚本（[install.py](install.py)），用于在安全校验后部署完整的 **Deterministic Pixel Art v1.6.0**（含渲染与局部编辑 CLI、标准工作流配方和示例素材，[GitHub Release v1.6.0](https://github.com/Chenamel/deterministic-pixel-art/releases/tag/v1.6.0)）。
 
-This SkillHub package is a text-only verified installer containing this guide and [install.py](install.py). It verifies and deploys the full `v1.6.0` Skill archive (`SHA-256: ebf4588db6c96177420abf31692bc5916d5bd188add013d7f96e43484bcdd7ad`).
+This SkillHub package is a text-only verified installer containing this guide and [install.py](install.py). It verifies and deploys the full `v1.6.0` Skill archive (`SHA-256: b8259995b9a6b13f701fe949f14eb1ccf6bcd915c4acb0e69f44b3e4d6065348`).
 
 ---
 
@@ -36,7 +36,7 @@ Best suited for game icons, character sprites, UI panels, tile scenes, non-destr
 
 - **运行环境**：`Python >= 3.10`，安装后按需使用 `Pillow>=10.4,<13`（记录在目标目录的 `requirements.txt`）。
 - **安全与可靠性约束**：
-  - **严格校验固定 SHA-256**（`ebf4588db6c96177420abf31692bc5916d5bd188add013d7f96e43484bcdd7ad`）；校验失败立刻中止。
+  - **严格校验固定 SHA-256**（`b8259995b9a6b13f701fe949f14eb1ccf6bcd915c4acb0e69f44b3e4d6065348`）；校验失败立刻中止。
   - **路径与大小防呆**：限制压缩包与解压总量各不超过 16 MiB，拒绝 `..` 路径穿越、反斜杠穿越、绝对路径与符号链接，也不覆盖已存在目录。
   - **内置网络重试 + 离线兜底**：默认最多重试 3 次；同时提供 `--archive` 参数支持读取本地已下载压缩包完全离线校验安装（不会偷偷请求未授权第三方域名）。
 
@@ -134,6 +134,6 @@ python <skill>/scripts/recipes/asset_toolkit.py patch-draw --help
 - **Q3：运行 Skill 脚本时提示 `No module named 'PIL'`？**
   - 本安装包为保证轻量化和零环境侵入，不会擅自改动系统 Python 包。请在运行 `<skill>/scripts/pixel_art.py` 使用的同一个 Python/venv 中执行 `python -m pip install -r <skill>/requirements.txt`。
 - **Q4：提示 `SHA-256 mismatch` 校验失败？**
-  - 通常是下载中断导致的截断文件或错误压缩包。请删除残缺文件并确认来源为 [GitHub v1.6.0 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/tag/v1.6.0)（预期摘要 `ebf4588db6c96177420abf31692bc5916d5bd188add013d7f96e43484bcdd7ad`）。
+  - 通常是下载中断导致的截断文件或错误压缩包。请删除残缺文件并确认来源为 [GitHub v1.6.0 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/tag/v1.6.0)（预期摘要 `b8259995b9a6b13f701fe949f14eb1ccf6bcd915c4acb0e69f44b3e4d6065348`）。
 - **Q5：安装后运行会在项目里留下 `__pycache__` 吗？**
   - 不会。`v1.6.0` 的 `pixel_art.py` 与 `asset_toolkit.py` 作为 CLI 启动时会自动关闭字节码写入。

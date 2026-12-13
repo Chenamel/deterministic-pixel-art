@@ -23,7 +23,7 @@ def _shorten_path(val, cwd):
     try:
         p = Path(val)
         if p.is_absolute():
-            rel = os.path.relpath(str(p), str(cwd))
+            rel = os.path.relpath(str(p.resolve()), str(Path(cwd).resolve()))
             if len(rel) < len(val):
                 return rel.replace('\\', '/')
     except (OSError, ValueError):

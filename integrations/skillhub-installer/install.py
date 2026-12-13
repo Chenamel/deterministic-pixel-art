@@ -20,7 +20,7 @@ ARCHIVE_URL = (
     "https://github.com/Chenamel/deterministic-pixel-art/releases/download/"
     "v1.6.0/deterministic-pixel-art-v1.6.0.zip"
 )
-ARCHIVE_SHA256 = "ebf4588db6c96177420abf31692bc5916d5bd188add013d7f96e43484bcdd7ad"
+ARCHIVE_SHA256 = "b8259995b9a6b13f701fe949f14eb1ccf6bcd915c4acb0e69f44b3e4d6065348"
 ARCHIVE_ROOT = "deterministic-pixel-art/"
 MAX_ARCHIVE_BYTES = 16 * 1024 * 1024
 MAX_UNPACKED_BYTES = 16 * 1024 * 1024

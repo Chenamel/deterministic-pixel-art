@@ -26,7 +26,7 @@ You can also attach an existing PNG and say which area to change and which parts
 | Current plugin version | `0.3.0` (bundles Skill `v1.6.0`; tested on DSH `0.2.2-rc.1`–`rc.5`, `0.2.3-alpha.1`–`alpha.3`) |
 | Runtime prerequisites | Node **>=20.0.0**, Python **3.10+**, Pillow **>=10.4,<13** (pinned 12.3.0) |
 
-## Integrated Pixel Preview Studio (new in 0.2.0)
+## Integrated Pixel Preview Studio
 
 When `deterministic-pixel-art` is invoked in DSH, a progress pill appears above the composer and opens an inline drawer or full-height right-sidebar **Pixel Preview** studio backed by the host `pixelArt` session projection (tracking `patch-grid` local edits, `--render-out`, and `[DPA_PIN]` pixel pin-back in `0.3.0`):
 

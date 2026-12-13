@@ -2,64 +2,95 @@
 
 [中文](usage.zh-CN.md) · [README](../README.md)
 
-Run these from the repository root after the README setup. They describe the v1.2.0 checkout; older stable packages have fewer commands. Use absolute paths from another working directory. For an installed Skill, replace `src/pixel_art.py` with its `scripts/pixel_art.py`, `examples/` with its `assets/`, and `recipes/` with its `scripts/recipes/`.
+Run these from the repository root after the README setup (applies to `v1.6.0`). From another working directory, use absolute paths. For an installed Skill, replace `src/pixel_art.py` with `<skill>/scripts/pixel_art.py`, `examples/` with `<skill>/assets/`, and `recipes/` with `<skill>/scripts/recipes/`.
+
+## Shell-safe scoped edits (`--patch-dsl`)
+
+Patch a grid spec without nested JSON quoting issues in Windows PowerShell or POSIX shells. `patch-grid` validates boundaries atomically and rolls back if any edit escapes the declared region:
+
+```sh
+python -B src/pixel_art.py patch-grid --spec examples/gem-16.json --patch-dsl "replace(x->h); px(7,7,h)" --out output/gem-edited.json --render-out output/gem-edited.png --preview output/gem-edited-preview.png --compact
+```
+
+Supported DSL verbs include `px(x,y,sym)`, `rect(x,y,w,h,sym)`, `line(x0,y0,x1,y1,sym)`, and `replace(old->new)`. When a command fails, the JSON error payload includes a one-line `copy_fix` hint.
+
+## Token-compact CLI & `RLE-Grid`
+
+Add `--compact` to `render`, `inspect`, `patch-grid`, `verify`, `asset_toolkit.py`, `explore.py`, or `scene_ir.py` to cut JSON stdout volume by **50%–71%** (shorter paths, stripped redundant fields) without changing any rendered pixels:
+
+```sh
+python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png --compact
+python -B src/pixel_art.py inspect --image output/gem.png --compact
+```
+
+For larger `32×32`–`128×128` grid specs, `kind: "grid"` accepts run-length encoded rows (`RLE-Grid`, e.g. `"4.2x2."` instead of `"....xx.."`), shrinking spec text by `2.4×`–`6.1×` losslessly.
 
 ## Edit a named atlas cell
 
 Export one named cell without hand-copying layout coordinates:
 
 ```sh
-python src/pixel_art.py import --image examples/workflows/atlas-before.png --metadata examples/workflows/atlas-before-layout.json --cell transfer --out output/transfer.json
+python -B src/pixel_art.py import --image examples/workflows/atlas-before.png --metadata examples/workflows/atlas-before-layout.json --cell transfer --out output/transfer.json
 ```
 
-Edit `output/transfer.json`, then replace that cell and verify the allowed change region. For a complete ready-to-run example, use the supplied replacement below:
+Edit `output/transfer.json`, then replace that cell and verify the allowed change region. For a ready-to-run check, use the supplied replacement:
 
 ```sh
-python src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json
-python src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json
+python -B src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json --compact
+python -B src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json --compact
 ```
 
-Expect `valid: true`, `changed_inside: 66` and `changed_outside: 0`. The allowed rectangle is the existing transfer cell. For your own edit use `--replacement output/transfer.json`; if unchanged, it should produce zero changed pixels. Full-image import is also available. Decoded 8-bit RGBA is preserved, including hidden RGB; original layers and drawing instructions are not recovered.
+Expect `valid: true`, `changed_inside: 66`, and `changed_outside: 0`. Full-image import is also supported and preserves decoded 8-bit RGBA (original layers and drawing steps are not recovered).
 
-`verify` requires single-frame PNGs with at most 8-bit channels for the candidate, baseline and optional mask. It rejects higher bit depths and animations rather than silently comparing converted pixels or only the first frame. Embedded layout records have a 256 KiB serialized limit; for larger layouts, render without `--embed-metadata` and keep a separate `--metadata` JSON file. See [exact edit limits](../skill/deterministic-pixel-art/references/workflows.md).
+`verify` requires static, single-frame PNGs at up to 8-bit channel depth for candidate, baseline, and optional mask. Embedded layout records have a 256 KiB serialized limit; for larger layouts, omit `--embed-metadata` and keep a separate `--metadata` JSON file. See [exact edit limits](../skill/deterministic-pixel-art/references/workflows.md).
 
 ## Change one grid color
 
-Create the output directory and save this complete spec as `output/recolor.json` (also available as `examples/transparent-grid.json` in this checkout):
+Save this spec as `output/recolor.json` (also available at `examples/transparent-grid.json`):
 
 ```json
 {"version":1,"kind":"grid","rows":["....",".xx.",".xx.","...."],"palette":{".":null,"x":"F5C26B"}}
 ```
 
-Change palette entry `"x": "F5C26B"` to `"x": "62D8E8"`; leave `".": null` and the rows unchanged. Then render:
+Change `"x": "F5C26B"` to `"x": "62D8E8"`, leave `".": null` and `rows` unchanged, then render:
 
 ```sh
-python src/pixel_art.py render --spec output/recolor.json --out output/recolor.png --preview output/recolor-preview.png
+python -B src/pixel_art.py render --spec output/recolor.json --out output/recolor.png --preview output/recolor-preview.png --compact
 ```
 
-Expect a 4×4 image with four cyan center pixels and a transparent border; the 32×32 preview uses 8× nearest-neighbor scaling. Keep the JSON to make further edits. The inline spec also works with the stable v1.1.1 package by using its script path; that package does not include `transparent-grid.json`.
+Expect a `4×4` PNG with four cyan center pixels and a transparent border, plus a `32×32` (8× nearest-neighbor) preview.
 
-## Inspect or review
+## Inspect, repair & explore variants
 
 ```sh
-python src/pixel_art.py inspect --image output/gem.png --grid
-python src/pixel_art.py review --image output/gem.png --out-dir output/gem-review
+python -B src/pixel_art.py inspect --image output/gem.png --grid --compact
+python -B src/pixel_art.py review --image output/gem.png --out-dir output/gem-review
+python -B recipes/pixel_repair.py output/gem.png --diagnose
+python -B recipes/explore.py --preset slime --out-dir output/explore-slime --top-k 4 --scale 6 --compact
 ```
 
-`inspect` reports dimensions, colors and other pixel measurements, with limits on the number of listed items. `review` also creates images for visual checks. See [context and named layouts](../skill/deterministic-pixel-art/references/review.md) to choose target backgrounds and interpret warnings. Neither command automatically judges beauty or object meaning.
+`inspect` reports dimensions, colors, components, and OKLab value-regression checks. `pixel_repair.py` diagnoses and explicitly repairs corners, stray pixels, binary alpha, or symmetry. `explore.py` sweeps up to 32 variants into a scored Top-K contact sheet. See [review guide](../skill/deterministic-pixel-art/references/review.md) for visual checks—automated stats never replace inspecting `1×` on the target background.
 
-## Use editable recipes
+## Game-asset & UI recipes
 
 ```sh
-python recipes/icons.py --out-dir output/icons --ink F5C26B
-python recipes/buttons.py --out-dir output/buttons --width 96 --content 23 4 70 10
-python recipes/chunk_pair.py --out-dir output/bridge
+# Classic UI & scene recipes
+python -B recipes/icons.py --out-dir output/icons --ink F5C26B
+python -B recipes/buttons.py --out-dir output/buttons --width 96 --content 23 4 70 10
+python -B recipes/chunk_pair.py --out-dir output/bridge
+
+# v1.6.0 game-asset pipelines
+python -B recipes/iso_scene.py --demo iso_crate_tower --out-dir output/iso
+python -B recipes/autotile.py --mode blob47 --theme grass --tile-size 16 --out-dir output/tiles
+python -B recipes/sdf_organic.py --preset slime --size 32 --seed 0 --out-dir output/organic
+python -B recipes/normal_map.py --input output/organic/slime.png --out-dir output/lit --palette "#1a1c2c,#3b5dc9,#41a6f6,#73eff7"
+python -B recipes/anim_rig.py --demo knight_idle_slash --rotation rotsprite --out-dir output/rig --aseprite output/rig/knight.aseprite
 ```
 
-Recipes export editable specs and PNGs. [Actual-font checks](../skill/deterministic-pixel-art/references/consumer-ui.md) and the [browser UI demo](../demos/pixel-ui/README.md) show how to check text fit and button interactions. Other fonts and Minecraft integration still need checks in their actual environments.
+See [advanced-recipes.md](../skill/deterministic-pixel-art/references/advanced-recipes.md) for all 11 modules (`scene_ir`, `oklab_palette`, `export_aseprite`, `studio`, etc.), and the [browser UI demo](../demos/pixel-ui/README.md) for real font and hover-state checks.
 
 ## Recover from environment problems
 
-Existing outputs require explicit `--force`; use a fresh candidate directory to preserve accepted work. If a filesystem rejects hard links, choose a local destination or `--portable-output`. Since v1.2.0, set it once in the task shell: `$env:PIXELART_PORTABLE_OUTPUT = '1'` in PowerShell, or `export PIXELART_PORTABLE_OUTPUT=1` in POSIX shells. CLI and recipes inherit it; `--no-portable-output` overrides one command. Existing files still require `--force` to overwrite. In portable-output mode, another program may read a new file before writing has finished.
+Overwriting existing outputs requires `--force`; prefer writing new iterations to a fresh directory. If a mounted filesystem rejects hard links, pass `--portable-output` or set it once per shell (`$env:PIXELART_PORTABLE_OUTPUT = '1'` in PowerShell, `export PIXELART_PORTABLE_OUTPUT=1` in POSIX shells; `--no-portable-output` overrides a single command).
 
-[Detailed environment recovery](../skill/deterministic-pixel-art/references/workflows.md) includes task-local environments and missing-pip cases. Keep the same Python executable for dependencies and commands. Use the pinned Pillow baseline for exact reproduction; supported Pillow versions can differ in polygon fill.
+Keep the same Python executable for pip install and script execution. Use the pinned Pillow `12.3.0` baseline for byte-identical polygon rasterization; other supported Pillow versions (`>=10.4,<13`) may differ slightly in polygon fill. See [environment recovery](../skill/deterministic-pixel-art/references/workflows.md).

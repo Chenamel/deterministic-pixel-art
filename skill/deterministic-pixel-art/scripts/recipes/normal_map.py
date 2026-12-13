@@ -21,6 +21,8 @@ import math
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
+
 from PIL import Image, ImageFilter
 
 try:
@@ -495,6 +497,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=f"Allow input images exceeding MAX_PIXELS ({MAX_PIXELS}).",
     )
+    cli.add_argument("--compact", action="store_true", help="Emit compact single-line JSON output.")
     args = cli.parse_args(argv)
 
     if args.input:
@@ -523,7 +526,8 @@ def main(argv: list[str] | None = None) -> int:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     (args.out_dir / "normal.png").write_bytes(encode_png_deterministic(normal))
     (args.out_dir / "relit.png").write_bytes(encode_png_deterministic(lit))
-    print(json.dumps({"out_dir": str(args.out_dir), "files": ["normal.png", "relit.png"]}))
+    payload = {"out_dir": str(args.out_dir), "files": ["normal.png", "relit.png"]}
+    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":") if args.compact else None))
     return 0
 
 

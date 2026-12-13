@@ -1,4 +1,8 @@
 """View every named atlas cell at native size across bounded contact-sheet pages."""
+import sys
+
+sys.dont_write_bytecode = True
+
 from io import BytesIO
 import hashlib
 import json

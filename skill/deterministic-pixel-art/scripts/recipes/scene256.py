@@ -1,5 +1,9 @@
 """Original component scene. Re-render every component before assembly."""
 
+import sys
+
+sys.dont_write_bytecode = True
+
 from _common import (
     clipped_ops,
     emit,

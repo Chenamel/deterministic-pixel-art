@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
+
 from _common import entry, parser, PixelArtError
 from _animation_project import (
     MAX_DELIVERY_BYTES,

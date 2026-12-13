@@ -10,6 +10,8 @@ import json
 import math
 from pathlib import Path
 import sys
+
+sys.dont_write_bytecode = True
 from typing import Any, Iterable
 
 from PIL import Image
@@ -1261,6 +1263,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--value-regression', action='store_true', help='Run OKLab value & topology regression check against --diff-with')
     p.add_argument('--pad', type=int, default=2, help='Padding around changed_bbox for diff view (default: 2)')
     p.add_argument('--allow-large', action='store_true', help=f'Allow images larger than MAX_PIXELS ({MAX_PIXELS})')
+    p.add_argument('--compact', action='store_true', help='Emit compact single-line JSON output.')
     return p
 
 
@@ -1302,12 +1305,16 @@ def main(argv: list[str] | None = None) -> int:
             if args.out is not None:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 repaired.save(args.out)
-            print(json.dumps({
+            payload = {
                 'rules': rules,
                 'repairs_count': len(repairs),
                 'repairs_applied': repairs,
                 'out': str(args.out) if args.out else None,
-            }, ensure_ascii=False, indent=2))
+            }
+            if args.compact:
+                print(json.dumps(payload, ensure_ascii=False, separators=(',', ':')))
+            else:
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
             if args.text_view:
                 print(render_diff_view(img, repaired, pad=args.pad, allow_large=args.allow_large))
             return 0
@@ -1319,7 +1326,10 @@ def main(argv: list[str] | None = None) -> int:
                 other = opened_other.convert('RGBA')
             if args.value_regression:
                 reg = analyze_value_regression(img, other, roi=roi, allow_large=args.allow_large)
-                print(json.dumps(reg, ensure_ascii=False, indent=2))
+                if args.compact:
+                    print(json.dumps(reg, ensure_ascii=False, separators=(',', ':')))
+                else:
+                    print(json.dumps(reg, ensure_ascii=False, indent=2))
             else:
                 print(render_diff_view(img, other, pad=args.pad, allow_large=args.allow_large))
 
@@ -1336,7 +1346,10 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.diagnose or not did_action:
             diag = diagnose_image(img, allow_large=args.allow_large)
-            print(json.dumps(diag, ensure_ascii=False, indent=2))
+            if args.compact:
+                print(json.dumps(diag, ensure_ascii=False, separators=(',', ':')))
+            else:
+                print(json.dumps(diag, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError) as exc:
         print(json.dumps({'error': str(exc)}, ensure_ascii=False), file=sys.stderr)

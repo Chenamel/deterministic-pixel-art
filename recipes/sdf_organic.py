@@ -15,6 +15,8 @@ import json
 import math
 from pathlib import Path
 import sys
+
+sys.dont_write_bytecode = True
 from typing import Callable
 
 from PIL import Image
@@ -673,6 +675,7 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--seed", type=int, default=0)
     cli.add_argument("--no-dither", action="store_true")
     cli.add_argument("--out-dir", type=Path, required=True)
+    cli.add_argument("--compact", action="store_true", help="Emit compact single-line JSON output.")
     args = cli.parse_args(argv)
 
     names = list(PRESET_GENERATORS.keys()) if args.preset == "all" else [args.preset]
@@ -693,7 +696,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         written.extend([png_path.name, json_path.name])
 
-    print(json.dumps({"out_dir": str(args.out_dir), "files": sorted(written)}))
+    payload = {"out_dir": str(args.out_dir), "files": sorted(written)}
+    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":") if args.compact else None))
     return 0
 
 

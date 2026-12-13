@@ -1,4 +1,8 @@
 """Measure an actual font and compose labels over named atlas cells, without editing the atlas."""
+import sys
+
+sys.dont_write_bytecode = True
+
 import hashlib
 from pathlib import Path
 

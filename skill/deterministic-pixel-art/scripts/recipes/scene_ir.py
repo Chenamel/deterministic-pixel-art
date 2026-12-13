@@ -17,6 +17,8 @@ from pathlib import Path
 import re
 import shlex
 import sys
+
+sys.dont_write_bytecode = True
 from typing import Any
 
 from PIL import Image

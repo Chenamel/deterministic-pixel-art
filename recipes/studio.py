@@ -22,6 +22,8 @@ from pathlib import Path, PurePosixPath
 import shlex
 import struct
 import sys
+
+sys.dont_write_bytecode = True
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 import webbrowser

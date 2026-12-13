@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
+
 RUNTIME = Path(__file__).resolve().parents[1]
 if not (RUNTIME / 'pixelart').is_dir():
     RUNTIME = RUNTIME / 'src'
@@ -99,6 +101,11 @@ def parser(
     result = argparse.ArgumentParser(description=description)
     result.add_argument('--out-dir', type=Path, required=True)
     result.add_argument('--force', action='store_true', help=force_help)
+    result.add_argument(
+        '--compact',
+        action='store_true',
+        help='Emit compact single-line JSON output.',
+    )
     add_output_options(result)
     return result
 
@@ -122,15 +129,24 @@ def emit(args, files):
         force=args.force,
         portable=resolve_portable_output(args.portable_output),
     )
-    print(
-        json.dumps(
-            dict(
-                out_dir=str(args.out_dir),
-                files=sorted(files),
-                note='Editable recipe output; inspect at native size. No automatic aesthetic acceptance.',
+    if getattr(args, 'compact', False):
+        print(
+            json.dumps(
+                dict(out_dir=str(args.out_dir), files=sorted(files)),
+                ensure_ascii=False,
+                separators=(',', ':'),
             )
         )
-    )
+    else:
+        print(
+            json.dumps(
+                dict(
+                    out_dir=str(args.out_dir),
+                    files=sorted(files),
+                    note='Editable recipe output; inspect at native size. No automatic aesthetic acceptance.',
+                )
+            )
+        )
 
 
 def configure_stdio() -> None:

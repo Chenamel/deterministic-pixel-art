@@ -20,7 +20,7 @@ const filesystem = await import(
 test("packed compatibility metadata admits DSH prerelease versions", () => {
   const { satisfies } = requirePackage("semver");
   const manifest = requirePackage("./package.json");
-  assert.equal(manifest.engines.node, ">=24.9.0");
+  assert.equal(manifest.engines.node, ">=20.0.0");
   assert.equal(manifest.engines.dsh, "*");
   assert.equal(manifest.peerDependencies["@deepseek-ai/cordis"], "*");
   assert.equal(manifest.peerDependencies["@deepseek-ai/dsh-skill"], "*");

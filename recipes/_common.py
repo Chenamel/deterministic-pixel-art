@@ -133,10 +133,22 @@ def emit(args, files):
     )
 
 
-def entry(main):
+def configure_stdio() -> None:
+    """Configure stdout/stderr for UTF-8 with graceful replacement fallback."""
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, 'reconfigure'):
-            stream.reconfigure(encoding='utf-8')
+        if stream is None or not hasattr(stream, 'reconfigure'):
+            continue
+        try:
+            stream.reconfigure(encoding='utf-8', errors='replace')
+        except (OSError, ValueError, LookupError):
+            try:
+                stream.reconfigure(errors='replace')
+            except (OSError, ValueError):
+                pass
+
+
+def entry(main):
+    configure_stdio()
     try:
         main()
     except (OSError, ValueError) as exc:

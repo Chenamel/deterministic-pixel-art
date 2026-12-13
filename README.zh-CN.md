@@ -29,7 +29,7 @@
 
 上面这个例子**只改动了提灯那一格里的 106 个像素，范围外零改动**——外框、图集坐标和另外五件道具完全保持原样。你可以跟着走一遍 [命名单格替换示例](demos/travel-kit/README.md#replace-one-named-item)，或先试 [小网格换色](docs/usage.zh-CN.md#修改网格的一种颜色)。
 
-**当前最新稳定版：v1.5.0** — [下载 Skill ZIP 或 DSH 插件](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [作品展示与反馈](https://github.com/Chenamel/deterministic-pixel-art/discussions/30)。新增 `render` 内联契约校验、支持边界原子回滚与改渲合一的局部网格补丁（`patch-grid`）、结构化 CLI `fix_hint` 纠偏提示，以及 DSH `0.2.1` 对 `patch-grid` 的实时 Pixel Preview 追踪。
+**当前最新稳定版：v1.6.0** — [下载 Skill ZIP 或 DSH 插件](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [作品展示与反馈](https://github.com/Chenamel/deterministic-pixel-art/discussions/30)。核心引擎提速 6×–19×，新增跨 Shell 免转义 `--patch-dsl`、`RLE-Grid`、`--compact` 极简输出、自愈错误载荷、明暗退化守卫、11 个游戏资产配方（`.aseprite`、OKLCH、自动瓦片、SDF、法线、骨骼动画、等距、声明式 `.pdl` IR、本地预览工作台）、铁路式 `SKILL.md`（省 65% Token），以及 DSH `0.3.0`（`[DPA_PIN]`、Node `>=20`）。
 
 ## 直接交给 AI 使用
 
@@ -42,7 +42,7 @@
 - “画六个 32×32 的旅行道具，统一光影和配色，拼进一个小型物品栏，并保留源文件。”
 - “只把这张 PNG 里提灯玻璃改成琥珀色，外框和其余区域保持原样。”
 
-2. **DSH（DeepSeek Harness）插件（`0.2.1`）** — 直接看 [DSH 上手指南](integrations/dsh/README.zh-CN.md)，通过 npm（`dsh-skill-deterministic-pixel-art@0.2.1`）或 Release 压缩包安装即可在对话里使用，并支持实时 `Pixel Preview` 追踪。
+2. **DSH（DeepSeek Harness）插件（`0.3.0`）** — 直接看 [DSH 上手指南](integrations/dsh/README.zh-CN.md)，通过 npm（`dsh-skill-deterministic-pixel-art@0.3.0`）或 Release 压缩包安装即可在对话里使用，并支持实时 `Pixel Preview` 与 `[DPA_PIN]` 追踪。
 3. **虚拟环境与 `npx skills`** — 需要自定义 Python 虚拟环境或 `npx skills` 快捷方式可看 [AI 安装指南](INSTALL.md)。
 
 ## 通过命令行使用

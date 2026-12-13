@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0 (2026-12-13)
+
+- **Core engine & CLI acceleration:** Replaced full-image Python loops in `core.py`, `edit.py`, `analysis.py`, `review.py`, and `toolkit.py` with Pillow C operations and fixed the $O((W \cdot H)^2)$ `compile_state_set` bottleneck (6×–19× speedups on 64×64–128×128 canvases) plus lazy CLI imports.
+- **Token economy & weak-model floor lifting:** Added shell-quoting-proof `--patch-dsl` and stdin `--patch-inline -` (with `SHELL_QUOTE_CORRUPTION` diagnostics), native JSON v1 `RLE-Grid` (`"rle": true`), `--compact` CLI JSON output (-50% to -71% bytes), structured self-healing error payloads (`error_code` + `copy_fix`), OKLab value/topology regression guards (`analyze_value_regression`), and compressed `SKILL.md` to a 3-way railroad entry (-65.2% bytes, ~1,301 tokens).
+- **11 new zero-dependency asset recipes:** Added `export_aseprite.py` (native `.aseprite` writer/reader), `oklab_palette.py`, `autotile.py` (Dual-Grid / Blob47 + Godot 4 `.tres` / Tiled `.tsx`), `sdf_organic.py`, `normal_map.py`, `anim_rig.py` (RotSprite / CleanEdge / FK / Verlet / smear), `iso_scene.py`, `scene_ir.py` (declarative `.pdl` with `RAMP`, `patch`, directional arrows, `ui_button`), `pixel_repair.py` (`--auto-repair`, 0-Vision value view), `explore.py` (Top-K batch explorer), and `studio.py` (zero-build local browser preview studio).
+- **Cross-platform security & compatibility hardening:** Removed DOM XSS sinks in `studio.py`, added Windows GBK/cp936 `configure_stdio()` across recipe CLIs, enforced `patch-grid --auto-repair` region/alpha/palette bounds, fixed `1×1`/edge Sobel normal maps and dirty-alpha Aseprite verification, and validated Python 3.10+ AST compliance with zero external dependencies beyond Pillow.
+- **DSH `0.3.0`:** Bundles Skill `v1.6.0`, relaxes `engines.node` to `>=20.0.0` and `@deepseek-ai/cordis` to `>=4.1.0 <5.0.0`, and adds quoted `[DPA_PIN]` pixel pin-back prompts in `client.js`.
+- See [docs/releases/v1.6.0.md](docs/releases/v1.6.0.md) ([简体中文](docs/releases/v1.6.0.zh-CN.md)) for release checksums and package status.
+
 ## 1.5.0 (2026-12-04)
 
 - **Workflow folding on `render`:** Added inline contract flags (`--max-colors`, `--binary-alpha`, `--single-component`, `--no-isolated`, `--x-silhouette-symmetric`), expanded `advisory` (`opaque_bbox`, `x_silhouette_symmetric`, `x_color_symmetric`, `unique_visible_rgba_colors`, `semi_transparent_pixels`), and preview receipt metadata (`preview_output`, `preview_size`, `preview_background`) directly in `render` stdout JSON.

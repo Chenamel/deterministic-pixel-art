@@ -2,13 +2,14 @@
 from __future__ import annotations
 import hashlib
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from .core import PixelArtError, color, dimensions, integer, pair
-from .compat import pixels
-
-
+from .core import PixelArtError, _checker_background, color, dimensions, integer, pair
 from .context import _context, contrast
+
+_NZ_LUT = [0] + [255] * 255
+_ONE_LUT = [0] + [1] * 255
+_KERNEL_8 = ImageFilter.Kernel((3, 3), (1, 1, 1, 1, 0, 1, 1, 1, 1), scale=1, offset=0)
 
 
 def _crop(image,rect):
@@ -16,25 +17,41 @@ def _crop(image,rect):
     return image.crop((x,y,x+w,y+h))
 
 
+def _visual_image(image):
+    rgba=image if image.mode=='RGBA' else image.convert('RGBA')
+    vis=Image.new('RGBA',rgba.size,(0,0,0,0))
+    vis.paste(rgba,(0,0),rgba.getchannel('A').point(_NZ_LUT))
+    return vis
+
+
 def _visual_bytes(image):
-    # RGB under alpha=0 has no visible meaning. Preserve all partially visible RGB.
-    return bytes(v for rgba in pixels(image) for v in ((0,0,0,0) if rgba[3]==0 else rgba))
+    return _visual_image(image).tobytes()
 
 
 def _specks(image,scopes,allowed):
     result=[]; count=0
     for scope in scopes:
-        x0,y0,w,h=scope['rect']; alpha=_crop(image,scope['rect']).getchannel('A').tobytes()
-        for y in range(h):
-            for x in range(w):
-                if not alpha[y*w+x] or (x+x0,y+y0) in allowed: continue
-                neighbors=(alpha[ny*w+nx] for ny in range(max(0,y-1),min(h,y+2))
-                           for nx in range(max(0,x-1),min(w,x+2)) if (nx,ny)!=(x,y))
-                if any(neighbors): continue
-                count+=1
-                if len(result)<256:
-                    result.append(dict(rule='isolated_pixel',at=[x+x0,y+y0],cell=scope['name'],
-                        message='No visible 8-neighbor within this cell; may be an intentional highlight or particle.'))
+        x0,y0,w,h=scope['rect']
+        alpha_01=_crop(image,scope['rect']).getchannel('A').point(_ONE_LUT)
+        padded=ImageOps.expand(alpha_01,border=1,fill=0)
+        nbr_count=padded.filter(_KERNEL_8).crop((1,1,w+1,h+1))
+        iso=ImageChops.subtract(alpha_01,nbr_count)
+        bbox=iso.getbbox()
+        if bbox is None:
+            continue
+        bx0,by0,bx1,by1=bbox;bw=bx1-bx0
+        iso_bytes=iso.crop(bbox).tobytes()
+        for ry in range(by1-by0):
+            row=iso_bytes[ry*bw:(ry+1)*bw]
+            pos=row.find(1)
+            while pos!=-1:
+                gx=bx0+pos+x0;gy=by0+ry+y0
+                if (gx,gy) not in allowed:
+                    count+=1
+                    if len(result)<256:
+                        result.append(dict(rule='isolated_pixel',at=[gx,gy],cell=scope['name'],
+                            message='No visible 8-neighbor within this cell; may be an intentional highlight or particle.'))
+                pos=row.find(1,pos+1)
     return result,count
 
 
@@ -143,10 +160,7 @@ def _sheet(image,ctx,report,difference,*,change_mask=None):
     scale=max(1,min(8,512//max(w,h)))
     primary=next(bg['color'] for bg in ctx['backgrounds'] if bg['name']==ctx['primary_background'])
     base=_composite(image,primary)
-    checker=Image.new('RGBA',image.size,'#2C2C2C'); pen=ImageDraw.Draw(checker)
-    for y in range(0,h,4):
-        for x in range(0,w,4):
-            if (x//4+y//4)%2==0:pen.rectangle((x,y,x+3,y+3),fill='#484848')
+    checker=_checker_background(image.size,4,(44,44,44,255),(72,72,72,255))
     checker.alpha_composite(image)
     views=[('native 1:1 / '+_label(ctx['primary_background']),base,1),('checker / nearest',checker,scale)]
     for bg in ctx['backgrounds']:
@@ -267,12 +281,13 @@ def review(image,context=None,comparison=None,*,metadata=None):
                 message='Declared functional color pair is below its requested contrast ratio.'))
     difference=None; comparison_report=None;mask=None
     if comparison is not None:
-        other=comparison.convert('RGBA')
-        a,b=_visual_bytes(rgba),_visual_bytes(other)
-        mask=Image.frombytes('L',rgba.size,bytes(255 if a[i:i+4]!=b[i:i+4] else 0 for i in range(0,len(a),4)))
+        other=comparison if comparison.mode=='RGBA' else comparison.convert('RGBA')
+        vis_a,vis_b=_visual_image(rgba),_visual_image(other)
+        dr,dg,db,da=ImageChops.difference(vis_a,vis_b).split()
+        mask=ImageChops.lighter(ImageChops.lighter(dr,dg),ImageChops.lighter(db,da)).point(_NZ_LUT)
         difference=Image.new('RGBA',rgba.size,'#172033');highlight=Image.new('RGBA',rgba.size,'#FF6885')
         difference.paste(highlight,(0,0),mask)
-        comparison_report=dict(changed_visible_pixels=sum(mask.histogram()[1:]),bbox=mask.getbbox(),
+        comparison_report=dict(changed_visible_pixels=mask.histogram()[255],bbox=mask.getbbox(),
                                note='Pixel changes do not establish better artwork.')
     facts=dict(size=list(image.size),mode=image.mode,asset_type=ctx['asset_type'],
         backgrounds=ctx['backgrounds'],primary_background=ctx['primary_background'],isolated_pixels=speck_count,

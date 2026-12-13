@@ -16,23 +16,32 @@ from pathlib import Path
 from pathlib import PureWindowsPath
 import re
 from struct import unpack_from
+import sys
 import tempfile
 import unicodedata
 import zipfile
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from .analysis import _components
 from .assembly import assemble, load_project, seam_sheet
 from .compat import require_pillow
 from .context import _box
-from .core import MAX_PIXELS, MAX_SIDE, PixelArtError, color, dimensions, integer, make_preview
+from .core import (
+    MAX_PIXELS,
+    MAX_SIDE,
+    PixelArtError,
+    color,
+    dimensions,
+    integer,
+    make_preview,
+)
 from .edit import _allowed_mask, recolor_image, replace_cell, verify_edit
 from .ingest import image_to_spec
 from .jsonio import parse_json, read_json
 from .metadata import layout_record, merge_layout, rgba_digest
 from .output import encoded, publish
-from .spec import fields, render
+from .spec import decode_rle_rows, fields, render
 
 
 TOOLKIT_VERSION = '1.0.0'
@@ -51,8 +60,23 @@ SUPPORTED_MODES = (
 class ContractViolationError(PixelArtError):
     """Raised when a user-declared local contract fails (distinct from schema/IO errors)."""
 
-    def __init__(self, message, report=None, *, fix_hint=None, hint_doc=None):
-        super().__init__(message, fix_hint=fix_hint, hint_doc=hint_doc)
+    def __init__(
+        self,
+        message,
+        report=None,
+        *,
+        fix_hint=None,
+        hint_doc=None,
+        error_code: str | None = None,
+        copy_fix=None,
+    ):
+        super().__init__(
+            message,
+            fix_hint=fix_hint,
+            hint_doc=hint_doc,
+            error_code=error_code,
+            copy_fix=copy_fix,
+        )
         self.report = report
 
 
@@ -78,7 +102,9 @@ def _state_name_key(name, mode):
 
     device_name = normalized.split('.', 1)[0].rstrip(' .').casefold()
     reserved_names = {'con', 'prn', 'aux', 'nul', 'conin$', 'conout$', 'clock$'}
-    reserved_names.update(f'{prefix}{number}' for prefix in ('com', 'lpt') for number in range(1, 10))
+    reserved_names.update(
+        f'{prefix}{number}' for prefix in ('com', 'lpt') for number in range(1, 10)
+    )
     if device_name in reserved_names:
         raise PixelArtError(f'{mode}: reserved Windows device name {name!r}')
 
@@ -101,7 +127,9 @@ def _resolved_path(path):
     try:
         return Path(path).resolve(strict=False)
     except (OSError, RuntimeError) as exc:
-        raise PixelArtError(f'toolkit: could not resolve output path {path}: {exc}') from exc
+        raise PixelArtError(
+            f'toolkit: could not resolve output path {path}: {exc}'
+        ) from exc
 
 
 def _path_key(path):
@@ -128,7 +156,9 @@ def _same_existing_path(first, second):
 def _check_input_alias(resolved, key, input_paths):
     for input_path in input_paths:
         input_resolved = _resolved_path(input_path)
-        if key == _path_key(input_resolved) or _same_existing_path(resolved, input_resolved):
+        if key == _path_key(input_resolved) or _same_existing_path(
+            resolved, input_resolved
+        ):
             raise PixelArtError(
                 f'toolkit: output path {resolved} aliases input path {input_resolved}'
             )
@@ -146,14 +176,16 @@ def _publication_artifacts(out_dir, files, pack_zip, input_paths):
         resolved = _resolved_path(target)
         key = _path_key(resolved)
         if len(resolved_targets) < len(delivery) and not (
-            len(key) > len(out_root_key) and key[:len(out_root_key)] == out_root_key
+            len(key) > len(out_root_key) and key[: len(out_root_key)] == out_root_key
         ):
             raise PixelArtError(
                 f'toolkit: delivery output escapes --out-dir through path resolution: {target}'
             )
 
         for previous, previous_key in resolved_targets:
-            if _path_keys_overlap(key, previous_key) or _same_existing_path(resolved, previous):
+            if _path_keys_overlap(key, previous_key) or _same_existing_path(
+                resolved, previous
+            ):
                 raise PixelArtError(
                     f'toolkit: output path conflict between {previous} and {resolved}'
                 )
@@ -209,35 +241,94 @@ def route_intent(query):
     text = (query or '').strip()
     lower = text.lower()
     if not text:
-        raise PixelArtError('route: provide a non-empty natural-language task description')
+        raise PixelArtError(
+            'route: provide a non-empty natural-language task description'
+        )
 
     has_png_edit = any(
         k in lower
         for k in (
-            '已有png', '已有 png', '现有png', '现有 png', '局部修', '局部改', '局改',
-            '改色', '掩码', '蒙版', 'mask', 'recolor', 'existing png', 'patch png',
+            '已有png',
+            '已有 png',
+            '现有png',
+            '现有 png',
+            '局部修',
+            '局部改',
+            '局改',
+            '改色',
+            '掩码',
+            '蒙版',
+            'mask',
+            'recolor',
+            'existing png',
+            'patch png',
         )
     )
     has_atlas = any(
         k in lower
-        for k in ('图集', 'atlas', '单格', 'cell', 'spritesheet', 'sprite sheet', '格名')
+        for k in (
+            '图集',
+            'atlas',
+            '单格',
+            'cell',
+            'spritesheet',
+            'sprite sheet',
+            '格名',
+        )
     )
     has_layers = any(
         k in lower
-        for k in ('图层', '组件', '分层', '拼接', 'layer', 'component', 'assemble', 'seam')
+        for k in (
+            '图层',
+            '组件',
+            '分层',
+            '拼接',
+            'layer',
+            'component',
+            'assemble',
+            'seam',
+        )
     )
     has_multistate = any(
         k in lower
         for k in (
-            '双态', '双状态', '多态', '多状态', '状态', '亮暗', '点亮', '开合', '开关',
-            '按下', 'hover', 'pressed', 'active', 'idle', 'state', 'variant',
+            '双态',
+            '双状态',
+            '多态',
+            '多状态',
+            '状态',
+            '亮暗',
+            '点亮',
+            '开合',
+            '开关',
+            '按下',
+            'hover',
+            'pressed',
+            'active',
+            'idle',
+            'state',
+            'variant',
         )
     )
     has_geom_change = any(
         k in lower
         for k in (
-            '开合', '打开', '抬起', '位移', '变形', '改形', '轮廓变', '几何', '补丁',
-            '回退', 'open', 'shift', 'geometry', 'alpha change', 'rollback', 'patch',
+            '开合',
+            '打开',
+            '抬起',
+            '位移',
+            '变形',
+            '改形',
+            '轮廓变',
+            '几何',
+            '补丁',
+            '回退',
+            'open',
+            'shift',
+            'geometry',
+            'alpha change',
+            'rollback',
+            'patch',
         )
     )
 
@@ -247,7 +338,9 @@ def route_intent(query):
             'reason': '保留独立 PNG 图层与组件坐标，支持单组件替换、接缝检查与无损组包复建，避免过早扁平化。',
             'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode assembly --source project.json --out-dir out --pack-zip out.zip',
             'fallback': 'python <skill>/scripts/pixel_art.py assemble --project project.json --out asset.png --seams seams.png',
-            'warnings': ['若当前只有裸 PNG 而无 project.json 清单，需先提供分层 PNG 与 project.json；工具不会凭空猜测图层语义。'],
+            'warnings': [
+                '若当前只有裸 PNG 而无 project.json 清单，需先提供分层 PNG 与 project.json；工具不会凭空猜测图层语义。'
+            ],
         }
     if has_atlas:
         return {
@@ -255,7 +348,9 @@ def route_intent(query):
             'reason': '保留图集单元格命名与 layout.json 布局契约，支持单格替换与边界校验。',
             'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode atlas --source atlas.json --out-dir out --pack-zip out.zip',
             'fallback': 'python <skill>/scripts/pixel_art.py replace-cell --spec atlas.json --cell <name> --replacement cell.json --out next.json --image-out next.png --metadata layout.json',
-            'warnings': ['若输入为裸 PNG 图集，必须附带 --metadata layout.json（或内嵌布局块）；裸 PNG 本身不携带缺失的格名语义。'],
+            'warnings': [
+                '若输入为裸 PNG 图集，必须附带 --metadata layout.json（或内嵌布局块）；裸 PNG 本身不携带缺失的格名语义。'
+            ],
         }
     if has_multistate and has_geom_change:
         return {
@@ -263,7 +358,9 @@ def route_intent(query):
             'reason': '几何或 alpha 会跨状态变化（如开合、位移、局部补丁与回退），应使用薄语义补丁栈（分区域 allow_alpha_delta），不可强行使用锁 alpha 的共享网格。',
             'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode state-set --source states.json --out-dir out --pack-zip out.zip',
             'fallback': '编译产物 specs/<state>.json 为标准 JSON v1，可随时用 pixel_art.py render 独立重建。',
-            'warnings': ['在 state-set 中仅对允许轮廓/透明度变化的区域声明 allow_alpha_delta，其余区域自动锁定 alpha。'],
+            'warnings': [
+                '在 state-set 中仅对允许轮廓/透明度变化的区域声明 allow_alpha_delta，其余区域自动锁定 alpha。'
+            ],
         }
     if has_multistate:
         return {
@@ -271,7 +368,9 @@ def route_intent(query):
             'reason': '同轮廓、固定 alpha 且以局部换色为主的双态/多态素材，共享语义网格可在渲染前拦截 alpha 错配并收敛跨态改色。',
             'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode shared-grid-states --source shared.json --out-dir out --pack-zip out.zip',
             'fallback': '若后续需要改轮廓、加复杂纹理（对偶符号 >24）或分层位移，请切换至 --mode state-set 或独立双源 JSON v1。',
-            'warnings': ['严格模式默认锁定跨态 alpha；一旦涉及几何变化请改用 state-set。'],
+            'warnings': [
+                '严格模式默认锁定跨态 alpha；一旦涉及几何变化请改用 state-set。'
+            ],
         }
     if has_png_edit:
         return {
@@ -279,14 +378,18 @@ def route_intent(query):
             'reason': '以无损 8-bit PNG 作为像素真相，直接执行区域/蒙版限定补丁或换色并核对掩码外零变更，跳过 PNG->JSON->PNG 往返与 62 色膨胀悬崖。',
             'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode png-native --source input.png --allow-region X Y W H --recolor map.json --out-dir out',
             'fallback': 'python <skill>/scripts/pixel_art.py recolor / verify',
-            'warnings': ['裸 PNG 不保存图层或图集格名；若需保留命名结构请提供 sidecar layout.json 或使用 atlas/assembly 模式。'],
+            'warnings': [
+                '裸 PNG 不保存图层或图集格名；若需保留命名结构请提供 sidecar layout.json 或使用 atlas/assembly 模式。'
+            ],
         }
     return {
         'recommended_mode': 'grid',
         'reason': '新建小尺寸像素素材（建议 ≤32×32）使用短行 JSON v1 字符网格或整数绘图指令，易读、易 diff、可逐像素确定性重建。',
         'entrypoint': 'python <skill>/scripts/recipes/asset_toolkit.py deliver --mode grid --source sprite.json --out-dir out --pack-zip out.zip',
         'fallback': 'python <skill>/scripts/pixel_art.py render --spec sprite.json --out asset.png --preview nearest.png',
-        'warnings': ['网格透明像素需在 palette 中显式声明（如 ".": null）；完成后请人工查看 native.png (1x) 与 nearest.png。'],
+        'warnings': [
+            '网格透明像素需在 palette 中显式声明（如 ".": null）；完成后请人工查看 native.png (1x) 与 nearest.png。'
+        ],
     }
 
 
@@ -306,7 +409,9 @@ def detect_source_mode(source, metadata=None):
     if suffix == '.json':
         data = read_json(source)
         if not isinstance(data, dict):
-            raise PixelArtError('toolkit: expected a JSON object as source specification')
+            raise PixelArtError(
+                'toolkit: expected a JSON object as source specification'
+            )
         kind = data.get('kind')
         if kind == 'shared-grid-states':
             return 'shared-grid-states'
@@ -328,8 +433,24 @@ def detect_source_mode(source, metadata=None):
     )
 
 
+_ALPHA_SHIFT = 24 if sys.byteorder == 'little' else 0
+_NZ_LUT = [0] + [255] * 255
+_ONE_LUT = [0] + [1] * 255
+_ZERO_LUT = [255] + [0] * 255
+_DARK48_LUT = [255] * 49 + [0] * 207
+_KERNEL_4 = ImageFilter.Kernel((3, 3), (0, 1, 0, 1, 0, 1, 0, 1, 0), scale=1, offset=0)
+
+
+def _count_rgba_diff(img_a, img_b):
+    dr, dg, db, da = ImageChops.difference(img_a, img_b).split()
+    any_diff = ImageChops.lighter(
+        ImageChops.lighter(dr, dg), ImageChops.lighter(db, da)
+    )
+    return sum(any_diff.histogram()[1:])
+
+
 def _connected_components_8(rgba_bytes, width, height):
-    foreground = bytearray(alpha > 0 for alpha in rgba_bytes[3::4])
+    foreground = bytes(1 if alpha else 0 for alpha in rgba_bytes[3::4])
     return _components(foreground, width, height, 8, (0, 0))
 
 
@@ -357,86 +478,75 @@ def _edge_spikes(rgba_bytes, width, height):
 
 def analyze_advisory(image):
     """Compute non-blocking visual heuristic diagnostics (never auto-fails valid art)."""
-    rgba = image.convert('RGBA')
+    rgba = image if image.mode == 'RGBA' else image.convert('RGBA')
     width, height = rgba.size
+    r_ch, g_ch, b_ch, alpha_ch = rgba.split()
+    a_hist = alpha_ch.histogram()
+    opaque = width * height - a_hist[0]
+    semi = opaque - a_hist[255]
+    bbox = alpha_ch.getbbox()
+    opaque_bbox = (
+        [bbox[0], bbox[1], bbox[2] - bbox[0], bbox[3] - bbox[1]] if bbox else None
+    )
+
     raw = rgba.tobytes()
-    opaque = 0
-    semi = 0
-    colors = set()
-    min_x, min_y = width, height
-    max_x = max_y = -1
-    for y in range(height):
-        row_offset = y * width * 4
-        for x in range(width):
-            offset = row_offset + x * 4
-            alpha = raw[offset + 3]
-            if alpha > 0:
-                opaque += 1
-                colors.add(raw[offset : offset + 4])
-                if alpha < 255:
-                    semi += 1
-                if x < min_x:
-                    min_x = x
-                if x > max_x:
-                    max_x = x
-                if y < min_y:
-                    min_y = y
-                if y > max_y:
-                    max_y = y
-    opaque_bbox = [min_x, min_y, max_x - min_x + 1, max_y - min_y + 1] if opaque > 0 else None
+    if opaque:
+        unique_u32 = set(memoryview(raw).cast('I'))
+        unique_colors = sum(1 for v in unique_u32 if (v >> _ALPHA_SHIFT) & 0xFF)
+    else:
+        unique_colors = 0
 
-    x_silhouette_symmetric = True
-    x_color_symmetric = True
-    half_width = width // 2
-    for y in range(height):
-        row_offset = y * width * 4
-        for x in range(half_width):
-            left_off = row_offset + x * 4
-            right_off = row_offset + (width - 1 - x) * 4
-            left_alpha = raw[left_off + 3]
-            right_alpha = raw[right_off + 3]
-            if (left_alpha > 0) != (right_alpha > 0):
-                x_silhouette_symmetric = False
-                x_color_symmetric = False
-                break
-            if left_alpha > 0 and raw[left_off : left_off + 4] != raw[right_off : right_off + 4]:
-                x_color_symmetric = False
-        if not x_silhouette_symmetric:
-            break
+    alpha_bin = alpha_ch.point(_NZ_LUT)
+    x_silhouette_symmetric = (
+        ImageChops.difference(
+            alpha_bin, alpha_bin.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        ).getbbox()
+        is None
+    )
+    if x_silhouette_symmetric:
+        rgba_vis = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+        rgba_vis.paste(rgba, (0, 0), alpha_bin)
+        x_color_symmetric = (
+            ImageChops.difference(
+                rgba_vis, rgba_vis.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            ).getbbox()
+            is None
+        )
+    else:
+        x_color_symmetric = False
 
-    # 4-connected isolated pixels
-    isolated = 0
-    for y in range(height):
-        for x in range(width):
-            if raw[(y * width + x) * 4 + 3] == 0:
-                continue
-            has_neighbor = False
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < width and 0 <= ny < height:
-                    if raw[(ny * width + nx) * 4 + 3] > 0:
-                        has_neighbor = True
-                        break
-            if not has_neighbor:
-                isolated += 1
+    alpha_01 = alpha_ch.point(_ONE_LUT)
+    if opaque:
+        padded = ImageOps.expand(alpha_01, border=1, fill=0)
+        nbr_count = padded.filter(_KERNEL_4).crop((1, 1, width + 1, height + 1))
+        isolated = ImageChops.subtract(alpha_01, nbr_count).histogram()[1]
+    else:
+        isolated = 0
 
-    # Exact-RGBA 2x2 same-color opaque dark blocks (avoids luma false positives)
     double_blocks = 0
-    for y in range(height - 1):
-        for x in range(width - 1):
-            c00 = raw[(y * width + x) * 4 : (y * width + x) * 4 + 4]
-            if c00[3] == 0:
-                continue
-            if (
-                c00 == raw[(y * width + x + 1) * 4 : (y * width + x + 1) * 4 + 4]
-                and c00 == raw[((y + 1) * width + x) * 4 : ((y + 1) * width + x) * 4 + 4]
-                and c00 == raw[((y + 1) * width + x + 1) * 4 : ((y + 1) * width + x + 1) * 4 + 4]
-            ):
-                # Only count very dark outline-like blocks (max channel <= 48)
-                if max(c00[0], c00[1], c00[2]) <= 48:
-                    double_blocks += 1
+    if width >= 2 and height >= 2 and opaque >= 4:
+        max_rgb = ImageChops.lighter(ImageChops.lighter(r_ch, g_ch), b_ch)
+        dark_opaque = ImageChops.darker(max_rgb.point(_DARK48_LUT), alpha_bin)
+        if dark_opaque.getbbox() is not None:
+            c00 = rgba.crop((0, 0, width - 1, height - 1))
+            c10 = rgba.crop((1, 0, width, height - 1))
+            c01 = rgba.crop((0, 1, width - 1, height))
+            c11 = rgba.crop((1, 1, width, height))
+            d_all = ImageChops.lighter(
+                ImageChops.lighter(
+                    ImageChops.difference(c00, c10), ImageChops.difference(c00, c01)
+                ),
+                ImageChops.difference(c00, c11),
+            )
+            dr, dg, db, da = d_all.split()
+            any_d = ImageChops.lighter(
+                ImageChops.lighter(dr, dg), ImageChops.lighter(db, da)
+            )
+            eq_mask = any_d.point(_ZERO_LUT)
+            dark_c00 = dark_opaque.crop((0, 0, width - 1, height - 1))
+            double_blocks = ImageChops.darker(dark_c00, eq_mask).histogram()[255]
 
-    components = _connected_components_8(raw, width, height)
+    components = _components(alpha_01.tobytes(), width, height, 8, (0, 0))
     component_count = components['count']
     largest = components['largest']
     component_sizes = [component['pixels'] for component in largest]
@@ -463,7 +573,7 @@ def analyze_advisory(image):
         'size': [width, height],
         'opaque_pixels': opaque,
         'semi_transparent_pixels': semi,
-        'unique_visible_rgba_colors': len(colors),
+        'unique_visible_rgba_colors': unique_colors,
         'opaque_bbox': opaque_bbox,
         'x_silhouette_symmetric': x_silhouette_symmetric,
         'x_color_symmetric': x_color_symmetric,
@@ -494,14 +604,18 @@ def check_declared_contract(image, contract):
     if 'size' in contract:
         expected = contract['size']
         if list(rgba.size) != list(expected):
-            failures.append(f'size mismatch: expected {expected}, got {[width, height]}')
+            failures.append(
+                f'size mismatch: expected {expected}, got {[width, height]}'
+            )
         details['size'] = [width, height]
 
     if contract.get('binary_alpha'):
         bad_alpha = sum(1 for i in range(3, len(raw), 4) if raw[i] not in (0, 255))
         details['non_binary_alpha_pixels'] = bad_alpha
         if bad_alpha:
-            failures.append(f'binary_alpha violated: {bad_alpha} semi-transparent pixel(s)')
+            failures.append(
+                f'binary_alpha violated: {bad_alpha} semi-transparent pixel(s)'
+            )
 
     if 'max_colors' in contract:
         max_colors = integer(contract['max_colors'], 'contract.max_colors', 1)
@@ -511,12 +625,19 @@ def check_declared_contract(image, contract):
             failures.append(f'max_colors violated: {len(vis)} > {max_colors}')
 
     if 'transparent_margin' in contract:
-        margin = integer(contract['transparent_margin'], 'contract.transparent_margin', 0)
+        margin = integer(
+            contract['transparent_margin'], 'contract.transparent_margin', 0
+        )
         if margin > 0:
             bbox = rgba.getchannel('A').getbbox()
             if bbox is not None:
                 x0, y0, x1, y1 = bbox
-                if x0 < margin or y0 < margin or (width - x1) < margin or (height - y1) < margin:
+                if (
+                    x0 < margin
+                    or y0 < margin
+                    or (width - x1) < margin
+                    or (height - y1) < margin
+                ):
                     failures.append(
                         f'transparent_margin={margin} violated: opaque bbox {[x0, y0, x1 - x0, y1 - y0]}'
                     )
@@ -544,34 +665,50 @@ def check_declared_contract(image, contract):
 
 def _alpha_diff_stats(before_img, after_img, allowed_regions=None):
     """Compare alpha channels between two same-size RGBA images, optionally with allowed regions."""
-    a_img = before_img.convert('RGBA')
-    b_img = after_img.convert('RGBA')
+    a_img = before_img if before_img.mode == 'RGBA' else before_img.convert('RGBA')
+    b_img = after_img if after_img.mode == 'RGBA' else after_img.convert('RGBA')
     if a_img.size != b_img.size:
         raise PixelArtError('alpha comparison: image dimensions must match')
     width, height = a_img.size
-    a_alpha = a_img.getchannel('A').tobytes()
-    b_alpha = b_img.getchannel('A').tobytes()
-    allowed_bytes = None
-    if allowed_regions is not None:
-        if allowed_regions == 'all':
-            allowed_bytes = bytes([255]) * (width * height)
-        elif allowed_regions:
-            allowed_bytes = _allowed_mask(
-                (width, height), allowed_regions, None, 'alpha_contract'
-            ).tobytes()
-        else:
-            allowed_bytes = bytes(width * height)
+    allowed_mask = None
+    if allowed_regions is not None and allowed_regions != 'all' and allowed_regions:
+        allowed_mask = _allowed_mask(
+            (width, height), allowed_regions, None, 'alpha_contract'
+        )
 
-    total_diff = 0
-    outside_diff = 0
+    diff_a = ImageChops.difference(a_img.getchannel('A'), b_img.getchannel('A'))
+    total_diff = sum(diff_a.histogram()[1:])
+    if total_diff == 0 or allowed_regions is None or allowed_regions == 'all':
+        return {
+            'alpha_changed_pixels': total_diff,
+            'alpha_changed_outside': 0,
+            'outside_samples': [],
+        }
+
+    diff_mask = diff_a.point(_NZ_LUT)
+    outside_mask = (
+        ImageChops.subtract(diff_mask, allowed_mask)
+        if allowed_mask is not None
+        else diff_mask
+    )
+    outside_diff = outside_mask.histogram()[255]
     outside_samples = []
-    for idx, (va, vb) in enumerate(zip(a_alpha, b_alpha)):
-        if va != vb:
-            total_diff += 1
-            if allowed_bytes is not None and not allowed_bytes[idx]:
-                outside_diff += 1
-                if len(outside_samples) < 32:
-                    outside_samples.append([idx % width, idx // width])
+    if outside_diff:
+        bbox = outside_mask.getbbox()
+        if bbox is not None:
+            bx0, by0, bx1, by1 = bbox
+            bw = bx1 - bx0
+            crop_bytes = outside_mask.crop(bbox).tobytes()
+            for ry in range(by1 - by0):
+                row = crop_bytes[ry * bw : (ry + 1) * bw]
+                pos = row.find(255)
+                while pos != -1:
+                    outside_samples.append([bx0 + pos, by0 + ry])
+                    if len(outside_samples) >= 32:
+                        break
+                    pos = row.find(255, pos + 1)
+                if len(outside_samples) >= 32:
+                    break
     return {
         'alpha_changed_pixels': total_diff,
         'alpha_changed_outside': outside_diff,
@@ -595,17 +732,29 @@ def _make_diff_image(before_img, after_img):
             else:
                 out[i : i + 4] = bytes((255, 70, 170, 255))
         else:
-            out[i : i + 4] = bytes((raw_b[i] // 3, raw_b[i + 1] // 3, raw_b[i + 2] // 3, 255 if raw_b[i + 3] else 40))
+            out[i : i + 4] = bytes(
+                (
+                    raw_b[i] // 3,
+                    raw_b[i + 1] // 3,
+                    raw_b[i + 2] // 3,
+                    255 if raw_b[i + 3] else 40,
+                )
+            )
     return Image.frombytes('RGBA', (w, h), bytes(out))
 
 
 def _make_strip(labeled_images, scale, background):
     """Render a side-by-side nearest-neighbor comparison strip for multi-state assets."""
     if not labeled_images:
-        raise PixelArtError('toolkit: cannot build comparison strip for empty state list')
+        raise PixelArtError(
+            'toolkit: cannot build comparison strip for empty state list'
+        )
     gap = 8
     header = 16 if scale >= 2 else 0
-    cards = [make_preview(img, scale, background).convert('RGBA') for _, img in labeled_images]
+    cards = [
+        make_preview(img, scale, background).convert('RGBA')
+        for _, img in labeled_images
+    ]
     total_w = sum(c.width for c in cards) + gap * (len(cards) - 1) + 2 * gap
     max_h = max(c.height for c in cards)
     bg_rgba = color('172033') if background == 'checker' else color(background)
@@ -629,7 +778,11 @@ def _read_draw_source(path):
     spec = parse_json(data.decode('utf-8-sig'), parse_constant=_reject_json_constant)
     if not isinstance(spec, dict) or spec.get('kind') != 'draw':
         raise PixelArtError('patch-draw: source must be a JSON v1 draw object')
-    fields(spec, ('kind', 'size', 'operations'), ('version', 'background', 'palette', 'preset'))
+    fields(
+        spec,
+        ('kind', 'size', 'operations'),
+        ('version', 'background', 'palette', 'preset'),
+    )
     version = spec.get('version', 1)
     if type(version) is not int or version != 1:
         raise PixelArtError('patch-draw: source must be version 1')
@@ -650,15 +803,30 @@ def inspect_draw_ops(source, *, offset=0, limit=50):
     if offset > len(operations):
         raise PixelArtError('offset: exceeds operation count')
     summaries = []
-    for index, op in enumerate(operations[offset:offset + limit], start=offset):
+    for index, op in enumerate(operations[offset : offset + limit], start=offset):
         if not isinstance(op, dict) or not isinstance(op.get('op'), str):
-            raise PixelArtError(f'operations[{index}]: expected an operation object with an op name')
+            raise PixelArtError(
+                f'operations[{index}]: expected an operation object with an op name'
+            )
         summary = {'index': index, 'op': op['op']}
-        for key in ('x', 'y', 'w', 'h', 'color', 'tl', 'br', 'outline', 'state', 'clip'):
+        for key in (
+            'x',
+            'y',
+            'w',
+            'h',
+            'color',
+            'tl',
+            'br',
+            'outline',
+            'state',
+            'clip',
+        ):
             if key in op:
                 summary[key] = op[key]
         if isinstance(op.get('points'), list):
-            summary.update(point_count=len(op['points']), points_sample=op['points'][:4])
+            summary.update(
+                point_count=len(op['points']), points_sample=op['points'][:4]
+            )
         summaries.append(summary)
     end = offset + len(summaries)
     return {
@@ -670,8 +838,17 @@ def inspect_draw_ops(source, *, offset=0, limit=50):
     }
 
 
-def patch_draw(source, patch_path, out, *, regions=None, mask=None,
-               allow_alpha_change=False, force=False, portable=False):
+def patch_draw(
+    source,
+    patch_path,
+    out,
+    *,
+    regions=None,
+    mask=None,
+    allow_alpha_change=False,
+    force=False,
+    portable=False,
+):
     """Publish a draw spec with one operation slice edited within a pixel scope."""
     require_pillow()
     out = _resolved_path(out)
@@ -683,16 +860,25 @@ def patch_draw(source, patch_path, out, *, regions=None, mask=None,
         raise PixelArtError('patch-draw: declare --allow-region or --mask')
 
     spec, digest = _read_draw_source(source)
-    patch = parse_json(Path(patch_path).read_text(encoding='utf-8-sig'),
-                       parse_constant=_reject_json_constant)
+    patch = parse_json(
+        Path(patch_path).read_text(encoding='utf-8-sig'),
+        parse_constant=_reject_json_constant,
+    )
     fields(patch, ('version', 'base_sha256', 'at', 'remove', 'insert'))
     if type(patch['version']) is not int or patch['version'] != 1:
         raise PixelArtError('patch-draw: patch version must be integer 1')
     expected = patch['base_sha256']
     if not isinstance(expected, str) or not re.fullmatch(r'[0-9a-f]{64}', expected):
-        raise PixelArtError('patch-draw: base_sha256 must be 64 lowercase hexadecimal digits')
+        raise PixelArtError(
+            'patch-draw: base_sha256 must be 64 lowercase hexadecimal digits'
+        )
     if expected != digest:
-        raise PixelArtError('patch-draw: base_sha256 mismatch; re-run --inspect-ops on the source')
+        raise PixelArtError(
+            'patch-draw: base_sha256 mismatch; re-run --inspect-ops on the source',
+            fix_hint='Replace base_sha256 in your patch with the current live digest.',
+            error_code='STALE_BASE_SHA256',
+            copy_fix={'base_sha256': digest},
+        )
 
     at = integer(patch['at'], 'at', 0)
     remove = integer(patch['remove'], 'remove', 0)
@@ -705,36 +891,400 @@ def patch_draw(source, patch_path, out, *, regions=None, mask=None,
     if at + remove > len(operations):
         raise PixelArtError('patch-draw: slice exceeds source operations')
     for index, op in enumerate(insert):
-        if not isinstance(op, dict) or op.get('op') not in ('rect', 'points', 'line', 'polygon', 'mask'):
+        if not isinstance(op, dict) or op.get('op') not in (
+            'rect',
+            'points',
+            'line',
+            'polygon',
+            'mask',
+        ):
             raise PixelArtError(
                 f'patch-draw: insert[{index}] must be a rect, points, line, polygon or mask operation'
             )
         if '_line' in op:
             raise PixelArtError(f'patch-draw: insert[{index}] cannot specify _line')
 
-    candidate = {**spec, 'operations': operations[:at] + insert + operations[at + remove:]}
+    candidate = {
+        **spec,
+        'operations': operations[:at] + insert + operations[at + remove :],
+    }
     original_image = render(spec)
     edited_image = render(candidate)
     mask_image = _read_static_png(mask) if mask is not None else None
-    boundary = verify_edit(edited_image, original_image, regions=regions, mask=mask_image)
-    alpha_changed = _alpha_diff_stats(original_image, edited_image)['alpha_changed_pixels']
+    boundary = verify_edit(
+        edited_image, original_image, regions=regions, mask=mask_image
+    )
+    alpha_changed = _alpha_diff_stats(original_image, edited_image)[
+        'alpha_changed_pixels'
+    ]
     report = {
-        'version': 1, 'base_sha256': digest, 'at': at, 'removed': remove,
-        'inserted': len(insert), 'operation_count': len(candidate['operations']),
-        'changed_rgba_pixels': boundary['changed_rgba_pixels'], 'boundary': boundary,
+        'version': 1,
+        'base_sha256': digest,
+        'at': at,
+        'removed': remove,
+        'inserted': len(insert),
+        'operation_count': len(candidate['operations']),
+        'changed_rgba_pixels': boundary['changed_rgba_pixels'],
+        'boundary': boundary,
         'alpha_changed_pixels': alpha_changed,
     }
     failures = []
     if not boundary['valid']:
-        failures.append(f'edit boundary violated: {boundary["changed_outside"]} RGBA pixel(s) outside allowed scope')
+        failures.append(
+            f'edit boundary violated: {boundary["changed_outside"]} RGBA pixel(s) outside allowed scope'
+        )
     if alpha_changed and not allow_alpha_change:
-        failures.append(f'alpha lock violated: {alpha_changed} pixel(s) changed alpha; use --allow-alpha-change')
+        failures.append(
+            f'alpha lock violated: {alpha_changed} pixel(s) changed alpha; use --allow-alpha-change'
+        )
     if failures:
         raise ContractViolationError(' | '.join(failures), report=report)
 
     data = json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
     publish({out: data.encode('utf-8')}, force=force, portable=portable)
     return {**report, 'output': str(out)}
+
+
+def _parse_dsl_color_value(raw_val, *, context):
+    token = raw_val.strip()
+    if token.lower() in ('null', 'none'):
+        return None
+    color(token)
+    cleaned = token.lstrip('#').upper()
+    return f'#{cleaned}'
+
+
+def _parse_dsl_int(raw_val, name, minimum=0):
+    try:
+        val = int(raw_val.strip())
+    except ValueError as exc:
+        raise PixelArtError(
+            f'patch-dsl: {name} must be an integer, got {raw_val!r}'
+        ) from exc
+    if val < minimum:
+        raise PixelArtError(f'patch-dsl: {name} must be >= {minimum}, got {val}')
+    return val
+
+
+def parse_patch_dsl_for_grid(dsl_text, spec, *, regions=None):
+    """Translate quote-free --patch-dsl statements into a standard patch_grid payload."""
+    if not isinstance(dsl_text, str) or not dsl_text.strip():
+        raise PixelArtError('patch-dsl: DSL payload is empty')
+    if not isinstance(spec, dict) or spec.get('kind') != 'grid':
+        raise PixelArtError('patch-dsl: source must be a JSON v1 kind: grid spec')
+    raw_rows = spec.get('rows') or []
+    if spec.get('rle'):
+        raw_rows = decode_rle_rows(raw_rows)
+    if not raw_rows or not all(isinstance(r, str) for r in raw_rows):
+        raise PixelArtError(
+            'patch-dsl: source rows must be a non-empty list of strings'
+        )
+    working = [list(r) for r in raw_rows]
+    height = len(working)
+    width = len(working[0])
+
+    palette_add = {}
+    region_edits = []
+    row_edits = []
+
+    statements = [part.strip() for part in dsl_text.split(';') if part.strip()]
+    if not statements:
+        raise PixelArtError('patch-dsl: DSL payload contains no statements')
+
+    for stmt in statements:
+        if ':' not in stmt or '=' not in stmt:
+            raise PixelArtError(
+                f'patch-dsl: invalid statement {stmt!r}; expected op:args=value'
+            )
+        op, rest = stmt.split(':', 1)
+        op = op.strip().lower()
+        if '=' not in rest:
+            raise PixelArtError(
+                f'patch-dsl: invalid statement {stmt!r}; missing "=" separator'
+            )
+        lhs, rhs = rest.split('=', 1)
+        lhs = lhs.strip()
+
+        if op == 'pal':
+            if len(lhs) != 1:
+                raise PixelArtError(
+                    f'patch-dsl: pal symbol {lhs!r} must be 1 character'
+                )
+            palette_add[lhs] = _parse_dsl_color_value(rhs, context='pal')
+        elif op == 'px':
+            coords = lhs.split(',')
+            if len(coords) != 2:
+                raise PixelArtError(f'patch-dsl: px expects x,y=SYM, got {stmt!r}')
+            x = _parse_dsl_int(coords[0], 'px.x', 0)
+            y = _parse_dsl_int(coords[1], 'px.y', 0)
+            if len(rhs) != 1:
+                raise PixelArtError(f'patch-dsl: px symbol {rhs!r} must be 1 character')
+            region_edits.append({'x': x, 'y': y, 'rows': [rhs]})
+            if 0 <= x < width and 0 <= y < height:
+                working[y][x] = rhs
+        elif op == 'rect':
+            coords = lhs.split(',')
+            if len(coords) != 4:
+                raise PixelArtError(
+                    f'patch-dsl: rect expects x,y,w,h=SYM, got {stmt!r}'
+                )
+            x = _parse_dsl_int(coords[0], 'rect.x', 0)
+            y = _parse_dsl_int(coords[1], 'rect.y', 0)
+            w = _parse_dsl_int(coords[2], 'rect.w', 1)
+            h = _parse_dsl_int(coords[3], 'rect.h', 1)
+            if len(rhs) != 1:
+                raise PixelArtError(
+                    f'patch-dsl: rect symbol {rhs!r} must be 1 character'
+                )
+            rect_rows = [rhs * w] * h
+            region_edits.append({'x': x, 'y': y, 'rows': rect_rows})
+            for dy in range(h):
+                for dx in range(w):
+                    if 0 <= x + dx < width and 0 <= y + dy < height:
+                        working[y + dy][x + dx] = rhs
+        elif op == 'row':
+            expect_hash = None
+            if '@' in lhs:
+                y_part, expect_hash = lhs.split('@', 1)
+                expect_hash = expect_hash.strip()
+            else:
+                y_part = lhs
+            y = _parse_dsl_int(y_part, 'row.y', 0)
+            entry = {'y': y, 'row': rhs}
+            if expect_hash:
+                entry['expect_hash'] = expect_hash
+            row_edits.append(entry)
+            if 0 <= y < height and len(rhs) == width:
+                working[y] = list(rhs)
+        elif op == 'sub':
+            coords = lhs.split(',')
+            if len(coords) != 2:
+                raise PixelArtError(
+                    f'patch-dsl: sub expects x,y=r0/r1/..., got {stmt!r}'
+                )
+            x = _parse_dsl_int(coords[0], 'sub.x', 0)
+            y = _parse_dsl_int(coords[1], 'sub.y', 0)
+            sub_rows = rhs.split('/')
+            if not sub_rows or any(not r for r in sub_rows):
+                raise PixelArtError(
+                    f'patch-dsl: sub rows must be non-empty in {stmt!r}'
+                )
+            region_edits.append({'x': x, 'y': y, 'rows': sub_rows})
+            for dy, rtext in enumerate(sub_rows):
+                for dx, ch in enumerate(rtext):
+                    if 0 <= x + dx < width and 0 <= y + dy < height:
+                        working[y + dy][x + dx] = ch
+        elif op == 'swap':
+            if len(lhs) != 1 or len(rhs) != 1:
+                raise PixelArtError(
+                    f'patch-dsl: swap expects single-character OLD=NEW, got {stmt!r}'
+                )
+            old_sym, new_sym = lhs, rhs
+            if regions:
+                for rx, ry, rw, rh in regions:
+                    x0 = max(0, rx)
+                    y0 = max(0, ry)
+                    x1 = min(width, rx + rw)
+                    y1 = min(height, ry + rh)
+                    if x0 >= x1 or y0 >= y1:
+                        continue
+                    sub_rows = []
+                    for yy in range(y0, y1):
+                        row_chars = [
+                            new_sym if working[yy][xx] == old_sym else working[yy][xx]
+                            for xx in range(x0, x1)
+                        ]
+                        working[yy][x0:x1] = row_chars
+                        sub_rows.append(''.join(row_chars))
+                    region_edits.append({'x': x0, 'y': y0, 'rows': sub_rows})
+            else:
+                changed_any = False
+                for yy in range(height):
+                    if old_sym in working[yy]:
+                        working[yy] = [
+                            new_sym if ch == old_sym else ch for ch in working[yy]
+                        ]
+                        row_edits.append({'y': yy, 'row': ''.join(working[yy])})
+                        changed_any = True
+                if not changed_any and not region_edits and not row_edits:
+                    row_edits.append({'y': 0, 'row': ''.join(working[0])})
+        else:
+            raise PixelArtError(
+                f'patch-dsl: unknown directive {op!r}; expected pal, px, rect, row, sub or swap'
+            )
+
+    payload = {}
+    if palette_add:
+        payload['palette_add'] = palette_add
+    if region_edits:
+        payload['region_edits'] = region_edits
+    if row_edits:
+        payload['row_edits'] = row_edits
+    return payload
+
+
+def parse_patch_dsl_for_draw(dsl_text, spec, base_sha256, *, regions=None):
+    """Translate quote-free --patch-dsl statements into a standard patch_draw payload."""
+    if not isinstance(dsl_text, str) or not dsl_text.strip():
+        raise PixelArtError('patch-dsl: DSL payload is empty')
+    if not isinstance(spec, dict) or spec.get('kind') != 'draw':
+        raise PixelArtError('patch-dsl: source must be a JSON v1 kind: draw spec')
+    spec_palette = dict(spec.get('palette') or {})
+    dsl_palette = {}
+
+    def _resolve_draw_color(sym):
+        if sym in dsl_palette:
+            return dsl_palette[sym]
+        if sym in spec_palette:
+            return sym
+        if sym.lower() in ('null', 'none'):
+            return None
+        return _parse_dsl_color_value(sym, context='draw')
+
+    def _row_to_rects(x0, y0, row_text):
+        ops_out = []
+        i = 0
+        n = len(row_text)
+        while i < n:
+            ch = row_text[i]
+            j = i + 1
+            while j < n and row_text[j] == ch:
+                j += 1
+            ops_out.append(
+                {
+                    'op': 'rect',
+                    'x': x0 + i,
+                    'y': y0,
+                    'w': j - i,
+                    'h': 1,
+                    'color': _resolve_draw_color(ch),
+                }
+            )
+            i = j
+        return ops_out
+
+    statements = [part.strip() for part in dsl_text.split(';') if part.strip()]
+    if not statements:
+        raise PixelArtError('patch-dsl: DSL payload contains no statements')
+
+    ops = deepcopy(spec.get('operations') or [])
+    replaced_all = False
+    new_ops = []
+
+    for stmt in statements:
+        if ':' not in stmt or '=' not in stmt:
+            raise PixelArtError(
+                f'patch-dsl: invalid statement {stmt!r}; expected op:args=value'
+            )
+        op, rest = stmt.split(':', 1)
+        op = op.strip().lower()
+        if '=' not in rest:
+            raise PixelArtError(
+                f'patch-dsl: invalid statement {stmt!r}; missing "=" separator'
+            )
+        lhs, rhs = rest.split('=', 1)
+        lhs = lhs.strip()
+
+        if op == 'pal':
+            if not lhs:
+                raise PixelArtError(
+                    f'patch-dsl: pal symbol must be non-empty in {stmt!r}'
+                )
+            dsl_palette[lhs] = _parse_dsl_color_value(rhs, context='pal')
+        elif op == 'px':
+            coords = lhs.split(',')
+            if len(coords) != 2:
+                raise PixelArtError(f'patch-dsl: px expects x,y=SYM, got {stmt!r}')
+            x = _parse_dsl_int(coords[0], 'px.x', 0)
+            y = _parse_dsl_int(coords[1], 'px.y', 0)
+            new_ops.append(
+                {
+                    'op': 'rect',
+                    'x': x,
+                    'y': y,
+                    'w': 1,
+                    'h': 1,
+                    'color': _resolve_draw_color(rhs.strip()),
+                }
+            )
+        elif op == 'rect':
+            coords = lhs.split(',')
+            if len(coords) != 4:
+                raise PixelArtError(
+                    f'patch-dsl: rect expects x,y,w,h=SYM, got {stmt!r}'
+                )
+            x = _parse_dsl_int(coords[0], 'rect.x', 0)
+            y = _parse_dsl_int(coords[1], 'rect.y', 0)
+            w = _parse_dsl_int(coords[2], 'rect.w', 1)
+            h = _parse_dsl_int(coords[3], 'rect.h', 1)
+            new_ops.append(
+                {
+                    'op': 'rect',
+                    'x': x,
+                    'y': y,
+                    'w': w,
+                    'h': h,
+                    'color': _resolve_draw_color(rhs.strip()),
+                }
+            )
+        elif op == 'row':
+            y_part = lhs.split('@', 1)[0]
+            y = _parse_dsl_int(y_part, 'row.y', 0)
+            new_ops.extend(_row_to_rects(0, y, rhs))
+        elif op == 'sub':
+            coords = lhs.split(',')
+            if len(coords) != 2:
+                raise PixelArtError(
+                    f'patch-dsl: sub expects x,y=r0/r1/..., got {stmt!r}'
+                )
+            x = _parse_dsl_int(coords[0], 'sub.x', 0)
+            y = _parse_dsl_int(coords[1], 'sub.y', 0)
+            sub_rows = rhs.split('/')
+            if not sub_rows or any(not r for r in sub_rows):
+                raise PixelArtError(
+                    f'patch-dsl: sub rows must be non-empty in {stmt!r}'
+                )
+            for dy, rtext in enumerate(sub_rows):
+                new_ops.extend(_row_to_rects(x, y + dy, rtext))
+        elif op == 'swap':
+            old_col = _resolve_draw_color(lhs)
+            new_col = _resolve_draw_color(rhs.strip())
+            old_rgba = color(
+                spec_palette[old_col] if old_col in spec_palette else old_col
+            )
+            for item in ops:
+                if 'color' in item:
+                    cur = item['color']
+                    cur_rgba = color(spec_palette[cur] if cur in spec_palette else cur)
+                    if cur == old_col or cur_rgba == old_rgba:
+                        item['color'] = new_col
+                        replaced_all = True
+            for item in new_ops:
+                if 'color' in item:
+                    cur = item['color']
+                    cur_rgba = color(spec_palette[cur] if cur in spec_palette else cur)
+                    if cur == old_col or cur_rgba == old_rgba:
+                        item['color'] = new_col
+        else:
+            raise PixelArtError(
+                f'patch-dsl: unknown directive {op!r}; expected pal, px, rect, row, sub or swap'
+            )
+
+    if replaced_all:
+        return {
+            'version': 1,
+            'base_sha256': base_sha256,
+            'at': 0,
+            'remove': len(spec.get('operations') or []),
+            'insert': ops + new_ops,
+        }
+    return {
+        'version': 1,
+        'base_sha256': base_sha256,
+        'at': len(spec.get('operations') or []),
+        'remove': 0,
+        'insert': new_ops,
+    }
 
 
 def _row_hash4(row_text):
@@ -747,22 +1297,27 @@ def _evaluate_inline_contract(facts, contract_opts):
     max_colors = contract_opts.get('max_colors')
     if max_colors is not None and facts['unique_visible_rgba_colors'] > max_colors:
         failures.append(
-            f"unique_visible_rgba_colors={facts['unique_visible_rgba_colors']} exceeds --max-colors {max_colors}"
+            f'unique_visible_rgba_colors={facts["unique_visible_rgba_colors"]} exceeds --max-colors {max_colors}'
         )
     if contract_opts.get('binary_alpha') and facts['semi_transparent_pixels'] > 0:
         failures.append(
-            f"semi_transparent_pixels={facts['semi_transparent_pixels']} violates --binary-alpha"
+            f'semi_transparent_pixels={facts["semi_transparent_pixels"]} violates --binary-alpha'
         )
     if contract_opts.get('single_component') and facts['components_8conn_count'] != 1:
         failures.append(
-            f"components_8conn_count={facts['components_8conn_count']} violates --single-component"
+            f'components_8conn_count={facts["components_8conn_count"]} violates --single-component'
         )
     if contract_opts.get('no_isolated') and facts['isolated_pixels_4conn'] > 0:
         failures.append(
-            f"isolated_pixels_4conn={facts['isolated_pixels_4conn']} violates --no-isolated"
+            f'isolated_pixels_4conn={facts["isolated_pixels_4conn"]} violates --no-isolated'
         )
-    if contract_opts.get('x_silhouette_symmetric') and not facts['x_silhouette_symmetric']:
-        failures.append('x_silhouette_symmetric=false violates --x-silhouette-symmetric')
+    if (
+        contract_opts.get('x_silhouette_symmetric')
+        and not facts['x_silhouette_symmetric']
+    ):
+        failures.append(
+            'x_silhouette_symmetric=false violates --x-silhouette-symmetric'
+        )
     return {'passed': not failures, 'failures': failures}
 
 
@@ -800,15 +1355,27 @@ def patch_grid(
 
     raw_source = source_path.read_bytes()
     source_sha = _sha256_bytes(raw_source)
-    spec = parse_json(raw_source.decode('utf-8-sig'), parse_constant=_reject_json_constant)
-    if not isinstance(spec, dict) or spec.get('version') != 1 or spec.get('kind') != 'grid':
+    spec = parse_json(
+        raw_source.decode('utf-8-sig'), parse_constant=_reject_json_constant
+    )
+    if (
+        not isinstance(spec, dict)
+        or spec.get('version') != 1
+        or spec.get('kind') != 'grid'
+    ):
         raise PixelArtError(
             'patch-grid: source must be a JSON v1 kind: grid spec',
             hint_doc='references/formats.md',
         )
-    rows = list(spec.get('rows') or [])
+    raw_rows = spec.get('rows') or []
+    if spec.get('rle'):
+        rows = decode_rle_rows(raw_rows)
+    else:
+        rows = list(raw_rows)
     if not rows or not all(isinstance(r, str) for r in rows):
-        raise PixelArtError('patch-grid: source rows must be a non-empty list of strings')
+        raise PixelArtError(
+            'patch-grid: source rows must be a non-empty list of strings'
+        )
     height = len(rows)
     width = len(rows[0])
     if any(len(r) != width for r in rows):
@@ -827,21 +1394,29 @@ def patch_grid(
         if not isinstance(palette_add, dict):
             raise PixelArtError('patch-grid: palette_add must be a JSON object')
         unused_pool = [
-            c for c in string.ascii_uppercase + string.ascii_lowercase + string.digits
+            c
+            for c in string.ascii_uppercase + string.ascii_lowercase + string.digits
             if c not in palette
         ]
         for sym, val in palette_add.items():
             if not isinstance(sym, str) or len(sym) != 1:
-                raise PixelArtError(f'patch-grid: palette_add key {sym!r} must be a 1-char symbol')
+                raise PixelArtError(
+                    f'patch-grid: palette_add key {sym!r} must be a 1-char symbol'
+                )
             if sym in palette:
                 existing_rgba = None if palette[sym] is None else color(palette[sym])
                 incoming_rgba = None if val is None else color(val)
                 if existing_rgba != incoming_rgba:
+                    suggested = unused_pool[0] if unused_pool else None
                     raise PixelArtError(
                         f'patch-grid: rolled_back=true palette_add symbol {sym!r} already exists in palette '
                         f'({palette[sym]!r}); pick an unused 1-char symbol from {unused_pool[:8]} '
                         'so existing pixels outside your edit region are not recolored.',
                         fix_hint=f'Pick an unused 1-char symbol from {unused_pool[:8]} in palette_add.',
+                        error_code='PALETTE_KEY_COLLISION',
+                        copy_fix={'palette_add': {suggested: val}}
+                        if suggested
+                        else None,
                     )
             palette[sym] = val
 
@@ -855,12 +1430,20 @@ def patch_grid(
         rx = integer(redit.get('x'), f'region_edits[{idx}].x', 0)
         ry = integer(redit.get('y'), f'region_edits[{idx}].y', 0)
         erows = redit.get('rows')
-        if not isinstance(erows, list) or not erows or not all(isinstance(r, str) for r in erows):
-            raise PixelArtError(f'patch-grid: region_edits[{idx}].rows must be a non-empty list of strings')
+        if (
+            not isinstance(erows, list)
+            or not erows
+            or not all(isinstance(r, str) for r in erows)
+        ):
+            raise PixelArtError(
+                f'patch-grid: region_edits[{idx}].rows must be a non-empty list of strings'
+            )
         rw = len(erows[0])
         rh = len(erows)
         if any(len(r) != rw for r in erows):
-            raise PixelArtError(f'patch-grid: region_edits[{idx}].rows must all have equal length')
+            raise PixelArtError(
+                f'patch-grid: region_edits[{idx}].rows must all have equal length'
+            )
         if rx + rw > width or ry + rh > height:
             raise PixelArtError(
                 f'patch-grid: region_edits[{idx}] ({rx},{ry},{rw},{rh}) exceeds canvas {width}x{height}'
@@ -868,7 +1451,9 @@ def patch_grid(
         expect_rows = redit.get('expect_rows')
         if expect_rows is not None:
             if not isinstance(expect_rows, list) or len(expect_rows) != rh:
-                raise PixelArtError(f'patch-grid: region_edits[{idx}].expect_rows height mismatch')
+                raise PixelArtError(
+                    f'patch-grid: region_edits[{idx}].expect_rows height mismatch'
+                )
             for dy in range(rh):
                 actual_slice = ''.join(grid_rows[ry + dy][rx : rx + rw])
                 if actual_slice != expect_rows[dy]:
@@ -893,7 +1478,9 @@ def patch_grid(
             raise PixelArtError(f'patch-grid: row_edits[{idx}] must be an object')
         ry = integer(row_edit.get('y'), f'row_edits[{idx}].y', 0)
         if ry >= height:
-            raise PixelArtError(f'patch-grid: row_edits[{idx}].y={ry} exceeds height {height}')
+            raise PixelArtError(
+                f'patch-grid: row_edits[{idx}].y={ry} exceeds height {height}'
+            )
         rtext = row_edit.get('row')
         if not isinstance(rtext, str) or len(rtext) != width:
             raise PixelArtError(
@@ -919,9 +1506,13 @@ def patch_grid(
         applied_rows += 1
 
     if applied_regions == 0 and applied_rows == 0:
-        raise PixelArtError('patch-grid: declare at least one entry in region_edits or row_edits')
+        raise PixelArtError(
+            'patch-grid: declare at least one entry in region_edits or row_edits'
+        )
 
-    candidate = {**spec, 'palette': palette, 'rows': [''.join(r) for r in grid_rows]}
+    candidate = {k: v for k, v in spec.items() if k != 'rle'}
+    candidate['palette'] = palette
+    candidate['rows'] = [''.join(r) for r in grid_rows]
     original_image = render(spec)
     edited_image = render(candidate)
 
@@ -932,7 +1523,9 @@ def patch_grid(
         changed_rgba_pixels = boundary['changed_rgba_pixels']
         changed_inside = boundary['changed_inside']
         changed_outside = boundary['changed_outside']
-        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)['alpha_changed_pixels']
+        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)[
+            'alpha_changed_pixels'
+        ]
         if not boundary['valid']:
             orig_raw = original_image.convert('RGBA').tobytes()
             edit_raw = edited_image.convert('RGBA').tobytes()
@@ -941,7 +1534,8 @@ def patch_grid(
                 for x in range(width):
                     off = (y * width + x) * 4
                     if orig_raw[off : off + 4] != edit_raw[off : off + 4] and not any(
-                        rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in regions
+                        rx <= x < rx + rw and ry <= y < ry + rh
+                        for rx, ry, rw, rh in regions
                     ):
                         bad_coords.append([x, y])
                         if len(bad_coords) >= 3:
@@ -963,11 +1557,18 @@ def patch_grid(
         orig_raw = original_image.convert('RGBA').tobytes()
         edit_raw = edited_image.convert('RGBA').tobytes()
         changed_rgba_pixels = sum(
-            1 for i in range(0, len(orig_raw), 4) if orig_raw[i : i + 4] != edit_raw[i : i + 4]
+            1
+            for i in range(0, len(orig_raw), 4)
+            if orig_raw[i : i + 4] != edit_raw[i : i + 4]
         )
-        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)['alpha_changed_pixels']
+        alpha_changed_pixels = _alpha_diff_stats(original_image, edited_image)[
+            'alpha_changed_pixels'
+        ]
 
-    out_bytes = (json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
+    out_bytes = (
+        json.dumps(candidate, ensure_ascii=False, indent=2, allow_nan=False) + '\n'
+    ).encode('utf-8')
+    output_sha = _sha256_bytes(out_bytes)
     artifacts = {out: out_bytes}
     facts = analyze_advisory(edited_image)
     metadata = layout_record(edited_image)
@@ -987,26 +1588,15 @@ def patch_grid(
         'status': 'ok',
         'rolled_back': False,
         'base_sha256': source_sha,
+        'output_sha256': output_sha,
         'output': str(out),
         'applied_regions': applied_regions,
         'applied_rows': applied_rows,
         'changed_rgba_pixels': changed_rgba_pixels,
+        'changed_pixels': changed_rgba_pixels,
         'alpha_changed_pixels': alpha_changed_pixels,
         **metadata,
-        'advisory': {
-            key: facts[key]
-            for key in (
-                'opaque_pixels',
-                'semi_transparent_pixels',
-                'unique_visible_rgba_colors',
-                'opaque_bbox',
-                'x_silhouette_symmetric',
-                'x_color_symmetric',
-                'components_8conn_count',
-                'isolated_pixels_4conn',
-                'hints',
-            )
-        },
+        'advisory': dict(facts),
     }
     if changed_inside is not None:
         result['changed_inside'] = changed_inside
@@ -1019,7 +1609,13 @@ def patch_grid(
         result['preview_background'] = preview_background
     if contract_opts and any(
         contract_opts.get(k) is not None and contract_opts.get(k) is not False
-        for k in ('max_colors', 'binary_alpha', 'single_component', 'no_isolated', 'x_silhouette_symmetric')
+        for k in (
+            'max_colors',
+            'binary_alpha',
+            'single_component',
+            'no_isolated',
+            'x_silhouette_symmetric',
+        )
     ):
         result['contract'] = _evaluate_inline_contract(facts, contract_opts)
     return result
@@ -1054,24 +1650,45 @@ def _apply_png_patch(base_image, patch_spec, *, regions=None, mask=None):
         elif kind == 'points':
             pts = op.get('points')
             if not isinstance(pts, list) or not pts:
-                raise PixelArtError(f'patch.ops[{idx}]: points requires a non-empty list')
+                raise PixelArtError(
+                    f'patch.ops[{idx}]: points requires a non-empty list'
+                )
             for p in pts:
-                if not isinstance(p, (list, tuple)) or len(p) != 2 or type(p[0]) is not int or type(p[1]) is not int:
+                if (
+                    not isinstance(p, (list, tuple))
+                    or len(p) != 2
+                    or type(p[0]) is not int
+                    or type(p[1]) is not int
+                ):
                     raise PixelArtError(f'patch.ops[{idx}]: invalid point {p!r}')
                 coords.append((p[0], p[1]))
         elif kind == 'rect':
-            x, y, w, h = _box([op.get('x'), op.get('y'), op.get('w'), op.get('h')], (width, height), f'patch.ops[{idx}]')
+            x, y, w, h = _box(
+                [op.get('x'), op.get('y'), op.get('w'), op.get('h')],
+                (width, height),
+                f'patch.ops[{idx}]',
+            )
             coords = [(cx, cy) for cy in range(y, y + h) for cx in range(x, x + w)]
         else:
-            raise PixelArtError(f'patch.ops[{idx}]: unsupported op {kind!r}; use pixel, points or rect')
+            raise PixelArtError(
+                f'patch.ops[{idx}]: unsupported op {kind!r}; use pixel, points or rect'
+            )
 
         op_changed = 0
         for cx, cy in coords:
             if not (0 <= cx < width and 0 <= cy < height):
-                rejected.append({'op_index': idx, 'coord': [cx, cy], 'reason': 'out_of_bounds'})
+                rejected.append(
+                    {'op_index': idx, 'coord': [cx, cy], 'reason': 'out_of_bounds'}
+                )
                 continue
             if not perm[cy * width + cx]:
-                rejected.append({'op_index': idx, 'coord': [cx, cy], 'reason': 'outside_allowed_scope'})
+                rejected.append(
+                    {
+                        'op_index': idx,
+                        'coord': [cx, cy],
+                        'reason': 'outside_allowed_scope',
+                    }
+                )
                 continue
             off = (cy * width + cx) * 4
             if raw[off : off + 4] != rgba_val:
@@ -1089,9 +1706,7 @@ def _apply_png_patch(base_image, patch_spec, *, regions=None, mask=None):
         )
 
     candidate = Image.frombytes('RGBA', (width, height), bytes(raw))
-    changed_total = sum(
-        1 for i in range(0, len(raw), 4) if raw[i : i + 4] != orig[i : i + 4]
-    )
+    changed_total = _count_rgba_diff(rgba, candidate)
     return candidate, {
         'applied_pixel_writes': applied_pixels,
         'changed_rgba_pixels': changed_total,
@@ -1105,8 +1720,14 @@ def compile_shared_grid_states(spec):
     if not isinstance(spec, dict) or spec.get('kind') != 'shared-grid-states':
         raise PixelArtError('shared-grid-states: expected kind="shared-grid-states"')
     rows = spec.get('rows')
-    if not isinstance(rows, list) or not rows or not all(isinstance(r, str) and r for r in rows):
-        raise PixelArtError('shared-grid-states: rows must be a non-empty list of equal-length strings')
+    if (
+        not isinstance(rows, list)
+        or not rows
+        or not all(isinstance(r, str) and r for r in rows)
+    ):
+        raise PixelArtError(
+            'shared-grid-states: rows must be a non-empty list of equal-length strings'
+        )
     width = len(rows[0])
     if any(len(r) != width for r in rows):
         raise PixelArtError('shared-grid-states: all rows must have identical width')
@@ -1132,7 +1753,9 @@ def compile_shared_grid_states(spec):
     symbol_alphas = {}
     for state_name, overrides in states.items():
         if not isinstance(overrides, dict):
-            raise PixelArtError(f'shared-grid-states: state {state_name!r} palette must be an object')
+            raise PixelArtError(
+                f'shared-grid-states: state {state_name!r} palette must be an object'
+            )
         merged_palette = {**base_palette, **overrides}
         missing = [sym for sym in used_symbols if sym not in merged_palette]
         if missing:
@@ -1171,7 +1794,11 @@ def compile_shared_grid_states(spec):
         warnings.append(
             f'shared-grid-states uses {len(used_symbols)} symbols (>24); consider --mode state-set for complex texture divergence.'
         )
-    return compiled, {'used_symbols': len(used_symbols), 'allow_alpha_diff': allow_alpha_diff, 'warnings': warnings}
+    return compiled, {
+        'used_symbols': len(used_symbols),
+        'allow_alpha_diff': allow_alpha_diff,
+        'warnings': warnings,
+    }
 
 
 def compile_state_set(spec, *, disabled_patches=None):
@@ -1192,10 +1819,14 @@ def compile_state_set(spec, *, disabled_patches=None):
 
     regions_decl = spec.get('regions', {})
     if not isinstance(regions_decl, dict):
-        raise PixelArtError('state-set: regions must be a mapping of name -> [x, y, w, h]')
+        raise PixelArtError(
+            'state-set: regions must be a mapping of name -> [x, y, w, h]'
+        )
     validated_regions = {}
     for rname, rect in regions_decl.items():
-        validated_regions[rname] = list(_box(rect, (width, height), f'state-set.regions.{rname}'))
+        validated_regions[rname] = list(
+            _box(rect, (width, height), f'state-set.regions.{rname}')
+        )
 
     states = spec.get('states')
     if not isinstance(states, dict) or not states:
@@ -1217,7 +1848,9 @@ def compile_state_set(spec, *, disabled_patches=None):
         # Step 1: Patches first
         for pidx, patch in enumerate(state_cfg.get('patches', [])):
             if not isinstance(patch, dict):
-                raise PixelArtError(f'state-set.{state_name}.patches[{pidx}]: expected object')
+                raise PixelArtError(
+                    f'state-set.{state_name}.patches[{pidx}]: expected object'
+                )
             pid = str(patch.get('id', f'patch_{pidx}'))
             if patch.get('enabled', True) is False or pid in disabled_set:
                 skipped_patch_ids.append(pid)
@@ -1237,7 +1870,9 @@ def compile_state_set(spec, *, disabled_patches=None):
         # Recolor patched pixels along with the original pixels in each region.
         for ridx, rc in enumerate(state_cfg.get('region_recolor', [])):
             if not isinstance(rc, dict):
-                raise PixelArtError(f'state-set.{state_name}.region_recolor[{ridx}]: expected object')
+                raise PixelArtError(
+                    f'state-set.{state_name}.region_recolor[{ridx}]: expected object'
+                )
             rnames = rc.get('regions') or ([rc['region']] if 'region' in rc else None)
             if rnames is None:
                 scope = [[0, 0, width, height]]
@@ -1251,7 +1886,9 @@ def compile_state_set(spec, *, disabled_patches=None):
                     scope.append(validated_regions[rn])
             mapping = rc.get('map')
             if not mapping:
-                raise PixelArtError(f'state-set.{state_name}.region_recolor[{ridx}]: map is required')
+                raise PixelArtError(
+                    f'state-set.{state_name}.region_recolor[{ridx}]: map is required'
+                )
             img, _ = recolor_image(img, mapping, regions=scope)
 
         # Step 3: Per-region alpha delta contract
@@ -1289,11 +1926,7 @@ def compile_state_set(spec, *, disabled_patches=None):
                 f'state-set: compiled JSON v1 for state {state_name!r} failed exact RGBA rebuild'
             )
 
-        diff_count = sum(
-            1
-            for i in range(0, width * height * 4, 4)
-            if base_img.tobytes()[i : i + 4] != img.tobytes()[i : i + 4]
-        )
+        diff_count = _count_rgba_diff(base_img, img)
         compiled_specs[state_name] = v1_spec
         rendered_images[state_name] = img
         state_reports[state_name] = {
@@ -1316,12 +1949,16 @@ def _pack_zip_bytes(file_map):
             info = zipfile.ZipInfo(rel_name, date_time=ZIP_TIMESTAMP)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, file_map[rel_name], compress_type=zipfile.ZIP_DEFLATED)
+            archive.writestr(
+                info, file_map[rel_name], compress_type=zipfile.ZIP_DEFLATED
+            )
     data = buffer.getvalue()
     with zipfile.ZipFile(BytesIO(data), 'r') as verify_arc:
         bad = verify_arc.testzip()
         if bad is not None:
-            raise PixelArtError(f'toolkit: ZIP CRC verification failed on member {bad!r}')
+            raise PixelArtError(
+                f'toolkit: ZIP CRC verification failed on member {bad!r}'
+            )
     return data
 
 
@@ -1372,7 +2009,9 @@ def deliver_asset(
     if background != 'checker':
         color(background)
     if mode not in SUPPORTED_MODES:
-        raise PixelArtError(f'toolkit: unsupported mode {mode!r}; choose from {SUPPORTED_MODES}')
+        raise PixelArtError(
+            f'toolkit: unsupported mode {mode!r}; choose from {SUPPORTED_MODES}'
+        )
 
     input_paths = [source]
     input_paths.extend(
@@ -1390,11 +2029,17 @@ def deliver_asset(
         if path is not None
     )
 
-    resolved_mode = detect_source_mode(source, metadata=metadata) if mode == 'auto' else mode
+    resolved_mode = (
+        detect_source_mode(source, metadata=metadata) if mode == 'auto' else mode
+    )
     contract = read_json(contract_path) if contract_path is not None else None
 
     files = {}
-    required_checks = {'pillow_compatible': True, 'rgba_8bit': True, 'rebuild_verified': False}
+    required_checks = {
+        'pillow_compatible': True,
+        'rgba_8bit': True,
+        'rebuild_verified': False,
+    }
     contract_checks = {'passed': True, 'failures': [], 'details': {}}
     advisory_report = {}
     manifest = {
@@ -1444,11 +2089,17 @@ def deliver_asset(
 
         edited = False
         edit_report = {}
-        base_img = _read_static_png(baseline).convert('RGBA') if baseline is not None else src_rgba
+        base_img = (
+            _read_static_png(baseline).convert('RGBA')
+            if baseline is not None
+            else src_rgba
+        )
         candidate = src_rgba
 
         if recolor_path is not None and patch_path is not None:
-            raise PixelArtError('png-native: choose either --recolor or --patch per step, not both')
+            raise PixelArtError(
+                'png-native: choose either --recolor or --patch per step, not both'
+            )
         if recolor_path is not None:
             mapping = read_json(recolor_path)
             candidate, edit_report = recolor_image(
@@ -1469,7 +2120,9 @@ def deliver_asset(
         contract_details = {'edit_operation': edit_report or None}
         if edited:
             if allow_regions or mask_img is not None:
-                vrep = verify_edit(candidate, base_img, regions=allow_regions, mask=mask_img)
+                vrep = verify_edit(
+                    candidate, base_img, regions=allow_regions, mask=mask_img
+                )
                 contract_details['boundary'] = vrep
                 if not vrep['valid']:
                     contract_failures.append(
@@ -1493,7 +2146,9 @@ def deliver_asset(
             'details': contract_details,
         }
         if not contract_checks['passed']:
-            raise ContractViolationError('; '.join(contract_failures), report=contract_checks)
+            raise ContractViolationError(
+                '; '.join(contract_failures), report=contract_checks
+            )
 
         # PNG-native round-trip check (encode -> decode RGBA exact match, no JSON grid forced!)
         png_bytes = encoded(candidate)
@@ -1516,13 +2171,17 @@ def deliver_asset(
             )
         if metadata is not None:
             files['sidecar-metadata.json'] = encoded(meta_val)
-        verify_command = 'python "<skill>/scripts/recipes/asset_toolkit.py" verify --image asset.png'
+        verify_command = (
+            'python "<skill>/scripts/recipes/asset_toolkit.py" verify --image asset.png'
+        )
         if edited:
             verify_command += ' --baseline baseline.png'
             if allow_alpha_change:
                 verify_command += ' --allow-alpha-change'
             for region in allow_regions or []:
-                verify_command += ' --allow-region ' + ' '.join(str(value) for value in region)
+                verify_command += ' --allow-region ' + ' '.join(
+                    str(value) for value in region
+                )
             if mask is not None:
                 files['edit-mask.png'] = Path(mask).read_bytes()
                 verify_command += ' --mask edit-mask.png'
@@ -1537,9 +2196,13 @@ def deliver_asset(
                     'contract. No spatial edit boundary was declared.'
                 )
         else:
-            verify_note = 'This checks the delivered PNG. Pixel comparison requires a baseline.'
+            verify_note = (
+                'This checks the delivered PNG. Pixel comparison requires a baseline.'
+            )
         if contract_path is not None:
-            files['contract.json'] = json.dumps(contract, ensure_ascii=False, indent=2).encode('utf-8')
+            files['contract.json'] = json.dumps(
+                contract, ensure_ascii=False, indent=2
+            ).encode('utf-8')
             verify_command += ' --contract contract.json'
             verify_note += ' This also checks the bundled structure contract.'
         files['REBUILD.md'] = _rebuild_guide(
@@ -1560,7 +2223,9 @@ def deliver_asset(
             _check_preview_scale(img.size, scale)
             rebuilt = render(json.loads(json.dumps(v1_spec))).convert('RGBA')
             if rebuilt.tobytes() != img.tobytes():
-                raise PixelArtError(f'shared-grid-states: state {sname!r} rebuild mismatch')
+                raise PixelArtError(
+                    f'shared-grid-states: state {sname!r} rebuild mismatch'
+                )
             c_ok, c_fail, _ = check_declared_contract(img, contract)
             if not c_ok:
                 contract_failures.extend([f'{sname}: {msg}' for msg in c_fail])
@@ -1571,14 +2236,21 @@ def deliver_asset(
             labeled.append((sname, img))
 
         if contract_failures:
-            raise ContractViolationError('; '.join(contract_failures), report={'failures': contract_failures})
+            raise ContractViolationError(
+                '; '.join(contract_failures), report={'failures': contract_failures}
+            )
 
         required_checks['rebuild_verified'] = True
         contract_checks = {'passed': True, 'failures': [], 'details': info}
-        advisory_report = {'states': state_advisories, 'compiler_warnings': info['warnings']}
+        advisory_report = {
+            'states': state_advisories,
+            'compiler_warnings': info['warnings'],
+        }
         files['source-shared.json'] = encoded(raw_spec)
         files['comparison-1x.png'] = encoded(_make_strip(labeled, 1, background))
-        files['comparison-nearest.png'] = encoded(_make_strip(labeled, scale, background))
+        files['comparison-nearest.png'] = encoded(
+            _make_strip(labeled, scale, background)
+        )
         files['REBUILD.md'] = _rebuild_guide(
             'shared-grid-states',
             'python "<skill>/scripts/pixel_art.py" render --spec specs/<state>.json --out rebuilt-<state>.png',
@@ -1611,14 +2283,18 @@ def deliver_asset(
             labeled.append((sname, img))
 
         if contract_failures:
-            raise ContractViolationError('; '.join(contract_failures), report={'failures': contract_failures})
+            raise ContractViolationError(
+                '; '.join(contract_failures), report={'failures': contract_failures}
+            )
 
         required_checks['rebuild_verified'] = True
         contract_checks = {'passed': True, 'failures': [], 'details': sreports}
         advisory_report = {'states': state_advisories}
         files['source-states.json'] = encoded(raw_spec)
         files['comparison-1x.png'] = encoded(_make_strip(labeled, 1, background))
-        files['comparison-nearest.png'] = encoded(_make_strip(labeled, scale, background))
+        files['comparison-nearest.png'] = encoded(
+            _make_strip(labeled, scale, background)
+        )
         files['REBUILD.md'] = _rebuild_guide(
             'state-set',
             'python "<skill>/scripts/pixel_art.py" render --spec specs/<state>.json --out rebuilt-<state>.png',
@@ -1641,25 +2317,36 @@ def deliver_asset(
         else:
             atlas_spec = read_json(source)
             if not isinstance(atlas_spec, dict) or atlas_spec.get('kind') != 'atlas':
-                raise PixelArtError('atlas mode: expected a JSON v1 atlas spec or PNG + layout metadata')
+                raise PixelArtError(
+                    'atlas mode: expected a JSON v1 atlas spec or PNG + layout metadata'
+                )
 
         before_img = render(atlas_spec).convert('RGBA')
         final_spec = atlas_spec
         replace_report = None
         if replace_cell_name is not None:
             if replacement_path is None:
-                raise PixelArtError('atlas mode: --replace-cell requires --replacement <spec.json>')
+                raise PixelArtError(
+                    'atlas mode: --replace-cell requires --replacement <spec.json>'
+                )
             rep_spec = read_json(replacement_path)
             final_spec = replace_cell(atlas_spec, replace_cell_name, rep_spec)
             after_img = render(final_spec).convert('RGBA')
             layout_after = layout_record(after_img)
             cell_entry = next(
-                c for c in layout_after['atlas']['cells'] if c['name'] == replace_cell_name
+                c
+                for c in layout_after['atlas']['cells']
+                if c['name'] == replace_cell_name
             )
             if 'rect' in cell_entry:
                 cell_rect = cell_entry['rect']
             elif 'x' in cell_entry:
-                cell_rect = [cell_entry['x'], cell_entry['y'], cell_entry['w'], cell_entry['h']]
+                cell_rect = [
+                    cell_entry['x'],
+                    cell_entry['y'],
+                    cell_entry['w'],
+                    cell_entry['h'],
+                ]
             else:
                 cell_w, cell_h = layout_after['atlas']['cell_size']
                 cell_rect = [cell_entry['at'][0], cell_entry['at'][1], cell_w, cell_h]
@@ -1669,7 +2356,11 @@ def deliver_asset(
                     f'atlas replace-cell violated cell boundary: {vrep["changed_outside"]} outside pixel(s)',
                     report=vrep,
                 )
-            replace_report = {'cell': replace_cell_name, 'cell_rect': cell_rect, 'verify': vrep}
+            replace_report = {
+                'cell': replace_cell_name,
+                'cell_rect': cell_rect,
+                'verify': vrep,
+            }
         else:
             after_img = before_img
 
@@ -1681,13 +2372,19 @@ def deliver_asset(
         cell_names = [c['name'] for c in layout_after['atlas']['cells']]
         c_ok, c_fail, c_det = check_declared_contract(after_img, contract)
         if not c_ok:
-            raise ContractViolationError('; '.join(c_fail), report={'failures': c_fail, 'details': c_det})
+            raise ContractViolationError(
+                '; '.join(c_fail), report={'failures': c_fail, 'details': c_det}
+            )
 
         required_checks['rebuild_verified'] = True
         contract_checks = {
             'passed': True,
             'failures': [],
-            'details': {'cell_names': cell_names, 'replace_cell': replace_report, 'declared_contract': c_det},
+            'details': {
+                'cell_names': cell_names,
+                'replace_cell': replace_report,
+                'declared_contract': c_det,
+            },
         }
         advisory_report = analyze_advisory(after_img)
         files['atlas.json'] = encoded(final_spec)
@@ -1740,7 +2437,9 @@ def deliver_asset(
 
         c_ok, c_fail, c_det = check_declared_contract(assembled, contract)
         if not c_ok:
-            raise ContractViolationError('; '.join(c_fail), report={'failures': c_fail, 'details': c_det})
+            raise ContractViolationError(
+                '; '.join(c_fail), report={'failures': c_fail, 'details': c_det}
+            )
 
         required_checks['rebuild_verified'] = True
         contract_checks = {
@@ -1790,7 +2489,9 @@ def deliver_asset(
     files['report.json'] = encoded(report)
 
     # Finalize manifest with SHA-256 of every file (excluding manifest.json itself)
-    manifest['files_sha256'] = {name: _sha256_bytes(data) for name, data in sorted(files.items())}
+    manifest['files_sha256'] = {
+        name: _sha256_bytes(data) for name, data in sorted(files.items())
+    }
     files['manifest.json'] = encoded(manifest)
 
     zip_out = Path(pack_zip) if pack_zip is not None else None
@@ -1826,13 +2527,17 @@ def rebuild_and_verify(bundle_input, out_dir, *, force=False, portable=False):
                 for member in archive.namelist():
                     dest = (work_root / member).resolve()
                     if not dest.is_relative_to(work_root.resolve()):
-                        raise PixelArtError(f'rebuild: unsafe archive member path {member!r}')
+                        raise PixelArtError(
+                            f'rebuild: unsafe archive member path {member!r}'
+                        )
                 archive.extractall(work_root)
             source_dir = work_root
         elif bundle_input.is_dir():
             source_dir = bundle_input
         else:
-            raise PixelArtError(f'rebuild: expected a delivery directory or .zip bundle: {bundle_input}')
+            raise PixelArtError(
+                f'rebuild: expected a delivery directory or .zip bundle: {bundle_input}'
+            )
 
         manifest_path = source_dir / 'manifest.json'
         if not manifest_path.is_file():
@@ -1870,8 +2575,12 @@ def rebuild_and_verify(bundle_input, out_dir, *, force=False, portable=False):
 
         elif mode in ('shared-grid-states', 'state-set'):
             for sname in manifest.get('states', []):
-                rebuilt = render(read_json(source_dir / f'specs/{sname}.json')).convert('RGBA')
-                delivered = _read_static_png(source_dir / f'states/{sname}.png').convert('RGBA')
+                rebuilt = render(read_json(source_dir / f'specs/{sname}.json')).convert(
+                    'RGBA'
+                )
+                delivered = _read_static_png(
+                    source_dir / f'states/{sname}.png'
+                ).convert('RGBA')
                 if rebuilt.tobytes() != delivered.tobytes():
                     raise PixelArtError(f'rebuild: state {sname!r} PNG mismatch')
                 rebuilt_artifacts[out_dir / f'states/{sname}.png'] = encoded(rebuilt)
@@ -1884,9 +2593,15 @@ def rebuild_and_verify(bundle_input, out_dir, *, force=False, portable=False):
                 raise PixelArtError('rebuild: atlas asset.png mismatch')
             layout_data = read_json(source_dir / 'layout.json')
             rebuilt_layout = layout_record(rebuilt)
-            if [c['name'] for c in rebuilt_layout['atlas']['cells']] != manifest.get('cell_names'):
-                raise PixelArtError('rebuild: atlas cell names did not survive round-trip')
-            if [c['name'] for c in layout_data['atlas']['cells']] != manifest.get('cell_names'):
+            if [c['name'] for c in rebuilt_layout['atlas']['cells']] != manifest.get(
+                'cell_names'
+            ):
+                raise PixelArtError(
+                    'rebuild: atlas cell names did not survive round-trip'
+                )
+            if [c['name'] for c in layout_data['atlas']['cells']] != manifest.get(
+                'cell_names'
+            ):
                 raise PixelArtError('rebuild: layout.json cell names mismatch')
             rebuilt_artifacts[out_dir / 'asset.png'] = encoded(rebuilt)
             rebuilt_artifacts[out_dir / 'layout.json'] = encoded(rebuilt_layout)
@@ -1899,7 +2614,9 @@ def rebuild_and_verify(bundle_input, out_dir, *, force=False, portable=False):
             if rebuilt.tobytes() != delivered.tobytes():
                 raise PixelArtError('rebuild: assembly asset.png mismatch')
             if [p['name'] for p in project['parts']] != manifest.get('part_names'):
-                raise PixelArtError('rebuild: assembly part names did not survive round-trip')
+                raise PixelArtError(
+                    'rebuild: assembly part names did not survive round-trip'
+                )
             rebuilt_artifacts[out_dir / 'asset.png'] = encoded(rebuilt)
             verified_targets.append('asset.png')
 

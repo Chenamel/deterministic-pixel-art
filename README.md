@@ -29,7 +29,7 @@ Create game icons, sprites, inventory UI, and multi-item sprite sheets that alwa
 
 Here only **106 pixels inside the lantern cell changed—zero outside**. The lantern's frame, atlas coordinates, and the other five items stay identical. Try [the named-item replacement walkthrough](demos/travel-kit/README.md#replace-one-named-item) or [recolor one grid shade](docs/usage.md#change-one-grid-color).
 
-**Latest stable release: v1.5.0** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Adds inline `render` contract checks, atomic scoped `grid` patching (`patch-grid`) with boundary rollback and folded preview rendering, structured CLI `fix_hint` guidance, and DSH `0.2.1` `Pixel Preview` tracking for `patch-grid`.
+**Latest stable release: v1.6.0** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Delivers 6x-19x core engine speedups, shell-safe `--patch-dsl`, `RLE-Grid`, `--compact` CLI output, self-healing error payloads, value-regression QA guards, 11 new game-asset recipes (`.aseprite`, OKLCH, autotile, SDF, normal maps, anim rig, isometric, declarative `.pdl` IR, local preview studio), railroad `SKILL.md` (-65% tokens), and DSH `0.3.0` (`[DPA_PIN]`, Node `>=20`).
 
 ## Use with an AI agent
 
@@ -42,7 +42,7 @@ Once installed, drive everything in plain language—for example:
 - *"Create six matching 32×32 travel items and arrange them into a small inventory panel."*
 - *"Recolor only the lantern glass in this PNG to amber while keeping the outline and everything else unchanged."*
 
-2. **DSH (DeepSeek Harness) plugin (`0.2.1`)** — Follow the [DSH quick-start](integrations/dsh/README.md) to install via npm (`dsh-skill-deterministic-pixel-art@0.2.1`) or the release archive with live `Pixel Preview` tracking.
+2. **DSH (DeepSeek Harness) plugin (`0.3.0`)** — Follow the [DSH quick-start](integrations/dsh/README.md) to install via npm (`dsh-skill-deterministic-pixel-art@0.3.0`) or the release archive with live `Pixel Preview` and `[DPA_PIN]` tracking.
 3. **Virtual env & `npx skills`** — See the [AI Installation Guide](INSTALL.md) for isolated `.venv` setup and optional `npx skills` commands.
 
 ## Use from the command line

@@ -2,28 +2,28 @@
 
 [中文](usage.zh-CN.md) · [README](../README.md)
 
-Run these from the repository root after the README setup (applies to `v1.6.0`). From another working directory, use absolute paths. For an installed Skill, replace `src/pixel_art.py` with `<skill>/scripts/pixel_art.py`, `examples/` with `<skill>/assets/`, and `recipes/` with `<skill>/scripts/recipes/`.
+Run these from the repository root after the README setup (applies to `v1.6.1`). From another working directory, use absolute paths. For an installed Skill, replace `src/pixel_art.py` with `<skill>/scripts/pixel_art.py`, `examples/` with `<skill>/assets/`, and `recipes/` with `<skill>/scripts/recipes/`.
 
 ## Shell-safe scoped edits (`--patch-dsl`)
 
 Patch a grid spec without nested JSON quoting issues in Windows PowerShell or POSIX shells. `patch-grid` validates boundaries atomically and rolls back if any edit escapes the declared region:
 
 ```sh
-python -B src/pixel_art.py patch-grid --spec examples/gem-16.json --patch-dsl "replace(x->h); px(7,7,h)" --out output/gem-edited.json --render-out output/gem-edited.png --preview output/gem-edited-preview.png --compact
+python -B src/pixel_art.py patch-grid --spec examples/gem-16.json --patch-dsl "pal:c=4CE8FF; swap:a=c; px:4,5=h" --out output/gem-edited.json --render-out output/gem-edited.png --preview output/gem-edited-preview.png --compact
 ```
 
-Supported DSL verbs include `px(x,y,sym)`, `rect(x,y,w,h,sym)`, `line(x0,y0,x1,y1,sym)`, and `replace(old->new)`. When a command fails, the JSON error payload includes a one-line `copy_fix` hint.
+Supported semicolon-separated `op:args=value` directives are `pal:SYM=RRGGBB|null`, `px:x,y=SYM`, `rect:x,y,w,h=SYM`, `row:y[@hash4]=str`, `sub:x,y=r0/r1`, and `swap:OLD=NEW`. When a command fails, the JSON error payload includes a one-line `copy_fix` hint.
 
 ## Token-compact CLI & `RLE-Grid`
 
-Add `--compact` to `render`, `inspect`, `patch-grid`, `verify`, `asset_toolkit.py`, `explore.py`, or `scene_ir.py` to cut JSON stdout volume by **50%–71%** (shorter paths, stripped redundant fields) without changing any rendered pixels:
+Add `--compact` to `render`, `inspect`, `patch-grid`, `explore.py`, `scene_ir.py`, or the `v1.6` asset recipes to cut JSON stdout volume by **50%–71%** (shorter paths, stripped redundant fields) without changing any rendered pixels:
 
 ```sh
 python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png --compact
 python -B src/pixel_art.py inspect --image output/gem.png --compact
 ```
 
-For larger `32×32`–`128×128` grid specs, `kind: "grid"` accepts run-length encoded rows (`RLE-Grid`, e.g. `"4.2x2."` instead of `"....xx.."`), shrinking spec text by `2.4×`–`6.1×` losslessly.
+For larger `32×32`–`128×128` grid specs, set `"rle": true` on `kind: "grid"` to enable lossless 1D run-length encoding (`"4.2x2."` instead of `"....xx.."`) and 2D row repeats (`"8.*2"`), shrinking spec text by `2.4×`–`6.1×` (digit palette symbols are disallowed in RLE mode).
 
 ## Edit a named atlas cell
 
@@ -36,8 +36,8 @@ python -B src/pixel_art.py import --image examples/workflows/atlas-before.png --
 Edit `output/transfer.json`, then replace that cell and verify the allowed change region. For a ready-to-run check, use the supplied replacement:
 
 ```sh
-python -B src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json --compact
-python -B src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json --compact
+python -B src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json
+python -B src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json
 ```
 
 Expect `valid: true`, `changed_inside: 66`, and `changed_outside: 0`. Full-image import is also supported and preserves decoded 8-bit RGBA (original layers and drawing steps are not recovered).
@@ -66,7 +66,7 @@ Expect a `4×4` PNG with four cyan center pixels and a transparent border, plus 
 python -B src/pixel_art.py inspect --image output/gem.png --grid --compact
 python -B src/pixel_art.py review --image output/gem.png --out-dir output/gem-review
 python -B recipes/pixel_repair.py output/gem.png --diagnose
-python -B recipes/explore.py --preset slime --out-dir output/explore-slime --top-k 4 --scale 6 --compact
+python -B recipes/explore.py --preset slime --grid-inline '{"seed":[0,1,2,3]}' --out-dir output/explore-slime --top-k 4 --scale 6 --compact
 ```
 
 `inspect` reports dimensions, colors, components, and OKLab value-regression checks. `pixel_repair.py` diagnoses and explicitly repairs corners, stray pixels, binary alpha, or symmetry. `explore.py` sweeps up to 32 variants into a scored Top-K contact sheet. See [review guide](../skill/deterministic-pixel-art/references/review.md) for visual checks—automated stats never replace inspecting `1×` on the target background.

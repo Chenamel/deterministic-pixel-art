@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1 (2026-12-13)
+
+- **Documentation & CLI contract alignment:** Fixed `--patch-dsl` examples across `SKILL.md`, `README*.md`, and `docs/usage*.md` to use the real semicolon-separated `op:args=value` syntax (`pal:`, `px:`, `rect:`, `row:`, `sub:`, `swap:`), removed nonexistent `--compact` flags from `INSTALL.md` (`asset_toolkit.py deliver`) and `docs/usage*.md` (`replace-cell`, `verify`), added required `--grid-inline` to `explore.py --preset` examples, and clarified `"rle": true` and 2D `*N` repeats for `RLE-Grid`.
+- **Self-healing `--patch-dsl` diagnostics:** Attached `INVALID_PATCH_DSL`, a concise 6-directive `op:args=value` cheat sheet in `fix_hint`, and a one-line `copy_fix` to `parse_patch_dsl_for_grid`, `parse_patch_dsl_for_draw`, and CLI error fallbacks.
+- **Standalone Skill recipe portability & hardening:** Fixed `sys.path` bootstrapping in `recipes/scene_ir.py` and `recipes/explore.py` so all 25 packaged recipes run cleanly from an unpacked Skill ZIP without repository `PYTHONPATH`, synced bytecode-free + `--compact` recipe hardening into `skill/`, and added `tests/test_doc_cli_contract.py` to block future doc/CLI drift.
+- **Brand & DSH `0.3.1`:** Removed the stale `v1.5` label from `docs/images/brand/social-preview-zh-CN.png` (`MIT 开源`) and bumped the DSH plugin bundle to `0.3.1` (Skill `v1.6.1`) and SkillHub installer to `1.6.1`.
+- See [docs/releases/v1.6.1.md](docs/releases/v1.6.1.md) ([简体中文](docs/releases/v1.6.1.zh-CN.md)) for release checksums and package status.
+
 ## 1.6.0 (2026-12-13)
 
 - **Core engine & CLI acceleration:** Replaced full-image Python loops in `core.py`, `edit.py`, `analysis.py`, `review.py`, and `toolkit.py` with Pillow C operations and fixed the $O((W \cdot H)^2)$ `compile_state_set` bottleneck (6×–19× speedups on 64×64–128×128 canvases) plus lazy CLI imports.

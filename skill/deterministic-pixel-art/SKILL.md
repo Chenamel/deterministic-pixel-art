@@ -22,7 +22,7 @@ python -B deterministic-pixel-art/scripts/recipes/asset_toolkit.py deliver --sou
 
 2. **Local edit on existing `grid` JSON** (never rewrite whole files; `--patch-dsl` is PowerShell-escape-proof and atomic with `0` outside-region writes):
 ```text
-python -B deterministic-pixel-art/scripts/pixel_art.py patch-grid --spec chest.json --patch-dsl "ADD C=#4CE8FF; SET 12,14 OOOOOOOO|OCCCCCGO" --allow-region 12 14 8 8 --out chest-edited.json --render-out chest-edited.png --preview chest-edited-6x.png --preview-background 172033 --scale 6 --compact
+python -B deterministic-pixel-art/scripts/pixel_art.py patch-grid --spec chest.json --patch-dsl "pal:C=4CE8FF; sub:12,14=OOOOOOOO/OCCCCCGO" --allow-region 12 14 8 8 --out chest-edited.json --render-out chest-edited.png --preview chest-edited-6x.png --preview-background 172033 --scale 6 --compact
 ```
 For existing `draw` specs, use `asset_toolkit.py patch-draw` (see [toolkit.md](references/toolkit.md)).
 

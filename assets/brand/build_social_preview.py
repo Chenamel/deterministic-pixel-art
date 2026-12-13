@@ -157,7 +157,7 @@ def render_cover(lang, out_path):
 
     pills = (
         (
-            ('MIT 开源 · v1.5', '#62D8E8'),
+            ('MIT 开源', '#62D8E8'),
             ('AI AGENT SKILL · DSH', '#F4DEAB'),
             ('PYTHON 3.10+ · PILLOW', '#9BB1BC'),
         )

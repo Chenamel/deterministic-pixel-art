@@ -2,28 +2,28 @@
 
 [English](usage.md) · [首页](../README.zh-CN.md)
 
-按首页步骤准备环境后，在仓库根目录运行以下命令（适用于 `v1.6.0`）。从其他目录运行时请使用绝对路径；如果使用已安装的 Skill，将 `src/pixel_art.py` 替换为 `<skill>/scripts/pixel_art.py`、`examples/` 替换为 `<skill>/assets/`、`recipes/` 替换为 `<skill>/scripts/recipes/`。
+按首页步骤准备环境后，在仓库根目录运行以下命令（适用于 `v1.6.1`）。从其他目录运行时请使用绝对路径；如果使用已安装的 Skill，将 `src/pixel_art.py` 替换为 `<skill>/scripts/pixel_art.py`、`examples/` 替换为 `<skill>/assets/`、`recipes/` 替换为 `<skill>/scripts/recipes/`。
 
 ## 跨 Shell 免转义局部改图（`--patch-dsl`）
 
 在 Windows PowerShell 或 POSIX Shell 下直接修改网格规格，不再被嵌套 JSON 引号坑到；`patch-grid` 会原子校验边界，越界自动回滚：
 
 ```sh
-python -B src/pixel_art.py patch-grid --spec examples/gem-16.json --patch-dsl "replace(x->h); px(7,7,h)" --out output/gem-edited.json --render-out output/gem-edited.png --preview output/gem-edited-preview.png --compact
+python -B src/pixel_art.py patch-grid --spec examples/gem-16.json --patch-dsl "pal:c=4CE8FF; swap:a=c; px:4,5=h" --out output/gem-edited.json --render-out output/gem-edited.png --preview output/gem-edited-preview.png --compact
 ```
 
-常用 DSL 指令包括 `px(x,y,sym)`、`rect(x,y,w,h,sym)`、`line(x0,y0,x1,y1,sym)` 和 `replace(old->new)`。参数写错时，错误 JSON 会附带单行 `copy_fix` 修复建议。
+支持分号分隔的 `op:args=value` 指令：`pal:SYM=RRGGBB|null`、`px:x,y=SYM`、`rect:x,y,w,h=SYM`、`row:y[@hash4]=str`、`sub:x,y=r0/r1` 和 `swap:OLD=NEW`。参数写错时，错误 JSON 会附带单行 `copy_fix` 修复建议。
 
 ## 省 Token 极简输出（`--compact`）与 `RLE-Grid`
 
-在 `render`、`inspect`、`patch-grid`、`verify`、`asset_toolkit.py`、`explore.py`、`scene_ir.py` 上加上 `--compact`，可将 JSON 标准输出体积缩减 **50%–71%**（路径缩短、剔除冗余字段），生成像素与普通模式完全一致：
+在 `render`、`inspect`、`patch-grid`、`explore.py`、`scene_ir.py` 及 `v1.6` 资产配方上加上 `--compact`，可将 JSON 标准输出体积缩减 **50%–71%**（路径缩短、剔除冗余字段），生成像素与普通模式完全一致：
 
 ```sh
 python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png --compact
 python -B src/pixel_art.py inspect --image output/gem.png --compact
 ```
 
-绘制 `32×32`–`128×128` 大网格时，`kind: "grid"` 原生支持游程编码行（`RLE-Grid`，例如用 `"4.2x2."` 替代 `"....xx.."`），可无损压缩规格文本 `2.4×`–`6.1×`。
+绘制 `32×32`–`128×128` 大网格时，在 `kind: "grid"` 中显式声明 `"rle": true` 即可启用无损游程编码（1D 行内游程如 `"4.2x2."`、2D 整行重复如 `"8.*2"`），可压缩规格文本 `2.4×`–`6.1×`（RLE 模式下调色板符号不能使用数字字符）。
 
 ## 修改命名图集的单格
 
@@ -36,8 +36,8 @@ python -B src/pixel_art.py import --image examples/workflows/atlas-before.png --
 编辑 `output/transfer.json` 后替换该格并核验改动边界。要直接跑通示例，可先使用仓库自带替换文件：
 
 ```sh
-python -B src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json --compact
-python -B src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json --compact
+python -B src/pixel_art.py replace-cell --spec examples/workflows/atlas-editable.json --cell transfer --replacement examples/workflows/atlas-replacement.json --out output/candidate.json --image-out output/candidate.png --metadata output/candidate-layout.json
+python -B src/pixel_art.py verify --image output/candidate.png --compare examples/workflows/atlas-before.png --allow-region 32 0 16 16 --out output/change.json
 ```
 
 预期返回 `valid: true`、`changed_inside: 66`、`changed_outside: 0`。也支持导入整张 PNG 并保留解码后的 8 位 RGBA（无法恢复原图层或绘制步骤）。
@@ -66,7 +66,7 @@ python -B src/pixel_art.py render --spec output/recolor.json --out output/recolo
 python -B src/pixel_art.py inspect --image output/gem.png --grid --compact
 python -B src/pixel_art.py review --image output/gem.png --out-dir output/gem-review
 python -B recipes/pixel_repair.py output/gem.png --diagnose
-python -B recipes/explore.py --preset slime --out-dir output/explore-slime --top-k 4 --scale 6 --compact
+python -B recipes/explore.py --preset slime --grid-inline '{"seed":[0,1,2,3]}' --out-dir output/explore-slime --top-k 4 --scale 6 --compact
 ```
 
 `inspect` 输出尺寸、配色、连通分量与 OKLab 明度回归检查；`pixel_repair.py` 负责诊断并显式修复拐角、孤点、二值 Alpha 或对称性；`explore.py` 单轮搜索最多 32 个变体并输出打分后的 Top-K 对比图。详见[评审检查指南](../skill/deterministic-pixel-art/references/review.md)——自动统计不能替代缩回 `1×` 在真实背景上亲眼看图。

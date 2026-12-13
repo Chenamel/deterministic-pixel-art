@@ -25,11 +25,13 @@ from PIL import Image
 
 _RECIPES_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _RECIPES_DIR.parent
-_SRC_DIR = _REPO_ROOT / 'src'
+_RUNTIME_DIR = (
+    _REPO_ROOT if (_REPO_ROOT / 'pixelart').is_dir() else (_REPO_ROOT / 'src')
+)
 if str(_RECIPES_DIR) not in sys.path:
     sys.path.insert(0, str(_RECIPES_DIR))
-if (_SRC_DIR / 'pixelart').is_dir() and str(_SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(_SRC_DIR))
+if (_RUNTIME_DIR / 'pixelart').is_dir() and str(_RUNTIME_DIR) not in sys.path:
+    sys.path.insert(0, str(_RUNTIME_DIR))
 
 from pixelart.core import (
     Canvas,

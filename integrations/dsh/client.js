@@ -91,6 +91,9 @@ window.__ModuleLoader__.load({
 .dpa-stage-inline{height:220px;min-height:180px;flex:none}
 .dpa-stage-grab{cursor:grab}
 .dpa-stage-grabbing{cursor:grabbing}
+.dpa-stage-pin{cursor:crosshair}
+.dpa-pin-box{position:absolute;pointer-events:none;box-sizing:border-box;border:2px dashed #38bdf8;background:rgba(56,189,248,.16);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.dpa-pin-bar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 8px;border-radius:7px;border:1px solid var(--dsw-alias-border-subtle,rgba(128,128,128,.24));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.08));font-size:11px}
 .dpa-stage-checker{background:repeating-conic-gradient(rgba(128,128,128,.16) 0% 25%,transparent 0% 50%) 50%/12px 12px}
 .dpa-stage-dark{background:#181a1f}
 .dpa-stage-light{background:#f5f6f8}
@@ -321,6 +324,62 @@ window.__ModuleLoader__.load({
         return Promise.reject(new Error("clipboard unavailable"));
       }
       return Promise.reject(new Error("clipboard unavailable"));
+    }
+
+    function stripExtension(p) {
+      const s = String(p || "");
+      const slash = Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\"));
+      const dot = s.lastIndexOf(".");
+      return dot > slash + 1 ? s.slice(0, dot) : s;
+    }
+
+    function quoteShellPath(p) {
+      const s = String(p || "");
+      return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+    }
+
+    function formatDpaPinPrompt({ primary, region, pixel, color }) {
+      const asset = primary ? String(primary) : "asset.png";
+      const payload = { asset };
+      if (region && region.w > 0 && region.h > 0) {
+        payload.region = [region.x, region.y, region.w, region.h];
+      }
+      if (pixel && Number.isInteger(pixel.x) && Number.isInteger(pixel.y)) {
+        payload.pixel = [pixel.x, pixel.y];
+      }
+      if (color && color !== "透明") {
+        payload.color = String(color).toUpperCase();
+      }
+      const lines = ["[DPA_PIN] " + JSON.stringify(payload)];
+      const basePath = stripExtension(asset);
+      const specGuess = basePath + ".json";
+      const outSpec = basePath + "-edited.json";
+      if (payload.region) {
+        const [x, y, w, h] = payload.region;
+        lines.push("请仅修改 `" + asset + "` 框选区域 (x=" + x + ", y=" + y + ", w=" + w + ", h=" + h + ")，保持框外像素零改动。");
+        lines.push(
+          "python -B scripts/pixel_art.py patch-grid --spec " +
+            quoteShellPath(specGuess) +
+            " --patch patch.json --allow-region " +
+            x + " " + y + " " + w + " " + h +
+            " --out " + quoteShellPath(outSpec) + " --render-out " + quoteShellPath(asset) + " --force",
+        );
+      } else if (payload.pixel || payload.color) {
+        const parts = [];
+        if (payload.pixel) parts.push("像素 (" + payload.pixel[0] + ", " + payload.pixel[1] + ")");
+        if (payload.color) parts.push("色值 " + payload.color);
+        lines.push("请基于 `" + asset + "` 的 " + parts.join(" / ") + " 进行局部调整，保持无关像素不变。");
+        if (payload.pixel) {
+          lines.push(
+            "python -B scripts/pixel_art.py patch-grid --spec " +
+              quoteShellPath(specGuess) +
+              " --patch patch.json --allow-region " +
+              payload.pixel[0] + " " + payload.pixel[1] + " 1 1" +
+              " --out " + quoteShellPath(outSpec) + " --render-out " + quoteShellPath(asset) + " --force",
+          );
+        }
+      }
+      return lines.join("\n");
     }
 
     function useRefSafe(init) {
@@ -799,9 +858,13 @@ window.__ModuleLoader__.load({
         const [selectedKey, setSelectedKey] = React.useState(null);
         const [failedImageUrl, setFailedImageUrl] = React.useState(null);
         const [stageBox, setStageBox] = React.useState({ w: 320, h: 280 });
+        const [pinMode, setPinMode] = React.useState(false);
+        const [pinRegion, setPinRegion] = React.useState(null);
+        const [pinPixel, setPinPixel] = React.useState(null);
         const stageRef = useRefSafe(null);
         const hlCanvasRef = useRefSafe(null);
         const dragRef = useRefSafe({ active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 });
+        const pinDragRef = useRefSafe({ active: false, moved: false, x0: 0, y0: 0 });
         const zoomStateRef = useRefSafe({ eff: 1, baseW: 0, baseH: 0, panX: 0, panY: 0 });
         const imgRef = useRefSafe(null);
         const copyTimerRef = useRefSafe(null);
@@ -833,6 +896,8 @@ window.__ModuleLoader__.load({
         React.useEffect(() => {
           setHoverPx(null);
           setHighlightHex(null);
+          setPinRegion(null);
+          setPinPixel(null);
           setFailedImageUrl(null);
           if (state.imageUrl && imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
             syncFromImageEl(imgRef.current, state.imageUrl);
@@ -1040,10 +1105,33 @@ window.__ModuleLoader__.load({
 
         const onStageMouseDown = (e) => {
           if (e.button !== 0) return;
+          if (pinMode || e.shiftKey) {
+            const hit = samplePixelAt(e.clientX, e.clientY);
+            if (!hit) return;
+            pinDragRef.current = { active: true, moved: false, x0: hit.x, y0: hit.y };
+            setPinRegion({ x: hit.x, y: hit.y, w: 1, h: 1 });
+            setPinPixel(null);
+            return;
+          }
           dragRef.current = { active: true, moved: false, startX: e.clientX, startY: e.clientY, origX: pan.x, origY: pan.y };
           setDragging(true);
         };
         const onStageMouseMove = (e) => {
+          if (pinDragRef.current.active) {
+            const hit = samplePixelAt(e.clientX, e.clientY);
+            if (hit) {
+              if (hit.x !== pinDragRef.current.x0 || hit.y !== pinDragRef.current.y0) {
+                pinDragRef.current.moved = true;
+              }
+              const x = Math.min(pinDragRef.current.x0, hit.x);
+              const y = Math.min(pinDragRef.current.y0, hit.y);
+              const w = Math.abs(hit.x - pinDragRef.current.x0) + 1;
+              const h = Math.abs(hit.y - pinDragRef.current.y0) + 1;
+              setPinRegion({ x, y, w, h });
+            }
+            updateHoverPixel(e);
+            return;
+          }
           if (dragRef.current.active) {
             const dx = e.clientX - dragRef.current.startX;
             const dy = e.clientY - dragRef.current.startY;
@@ -1054,6 +1142,20 @@ window.__ModuleLoader__.load({
           updateHoverPixel(e);
         };
         const onStageMouseUp = (e) => {
+          if (pinDragRef.current.active && e.button === 0) {
+            const wasMoved = pinDragRef.current.moved;
+            pinDragRef.current.active = false;
+            pinDragRef.current.moved = false;
+            if (!wasMoved) {
+              const hit = samplePixelAt(e.clientX, e.clientY);
+              if (hit) {
+                setPinRegion(null);
+                setPinPixel({ x: hit.x, y: hit.y, hex: hit.hex });
+                if (hit.hex && hit.hex !== "透明") setHighlightHex(hit.hex);
+              }
+            }
+            return;
+          }
           if (!dragRef.current.active || e.button !== 0) return;
           const wasMoved = dragRef.current.moved;
           dragRef.current.active = false;
@@ -1061,10 +1163,14 @@ window.__ModuleLoader__.load({
           setDragging(false);
           if (!wasMoved) {
             const hit = samplePixelAt(e.clientX, e.clientY);
-            if (hit && hit.hex && hit.hex !== "透明") notifyCopied(hit.hex);
+            if (hit) {
+              setPinPixel({ x: hit.x, y: hit.y, hex: hit.hex });
+              if (hit.hex && hit.hex !== "透明") notifyCopied(hit.hex);
+            }
           }
         };
         const onStageMouseLeave = () => {
+          pinDragRef.current.active = false;
           dragRef.current.active = false;
           setDragging(false);
           setHoverPx(null);
@@ -1084,7 +1190,7 @@ window.__ModuleLoader__.load({
           "dpa-stage",
           inline ? "dpa-stage-inline" : "dpa-stage-full",
           "dpa-stage-" + bg,
-          dragging ? "dpa-stage-grabbing" : "dpa-stage-grab",
+          pinMode ? "dpa-stage-pin" : dragging ? "dpa-stage-grabbing" : "dpa-stage-grab",
         ].join(" ");
 
         const miniScale = baseW && baseH ? Math.min(1, 64 / Math.max(baseW, baseH)) : 1;
@@ -1152,6 +1258,11 @@ window.__ModuleLoader__.load({
               { type: "button", className: showGrid ? "dpa-btn dpa-btn-active" : "dpa-btn", title: "放大 ≥6× 时显示像素网格", onClick: () => setShowGrid((v) => !v) },
               "网格",
             ),
+            h(
+              "button",
+              { type: "button", className: pinMode ? "dpa-btn dpa-btn-active" : "dpa-btn", title: "框选 [DPA_PIN] 区域（或按住 Shift 拖拽）", onClick: () => setPinMode((v) => !v) },
+              "框选Pin",
+            ),
             !inline
               ? h(
                   "button",
@@ -1191,6 +1302,17 @@ window.__ModuleLoader__.load({
                     ? h("canvas", { ref: hlCanvasRef, className: "dpa-hl-canvas", style: { width: rw + "px", height: rh + "px" } })
                     : null,
                   gridStyle ? h("div", { className: "dpa-grid-overlay", style: gridStyle }) : null,
+                  pinRegion && baseW && baseH
+                    ? h("div", {
+                        className: "dpa-pin-box",
+                        style: {
+                          left: pinRegion.x * eff + "px",
+                          top: pinRegion.y * eff + "px",
+                          width: pinRegion.w * eff + "px",
+                          height: pinRegion.h * eff + "px",
+                        },
+                      })
+                    : null,
                   hoverPx && baseW && baseH
                     ? h("div", {
                         className: "dpa-reticle",
@@ -1260,6 +1382,51 @@ window.__ModuleLoader__.load({
                   highlightHex
                     ? h("button", { type: "button", className: "dpa-btn", onClick: () => setHighlightHex(null) }, "清除高亮")
                     : null,
+                )
+              : null,
+            pinRegion || pinPixel || highlightHex
+              ? h(
+                  "div",
+                  { className: "dpa-pin-bar" },
+                  h(
+                    "span",
+                    { className: "dpa-meta" },
+                    pinRegion
+                      ? "[DPA_PIN] 区域 (" + pinRegion.x + "," + pinRegion.y + "," + pinRegion.w + "×" + pinRegion.h + ")"
+                      : pinPixel
+                        ? "[DPA_PIN] 像素 (" + pinPixel.x + "," + pinPixel.y + ") " + (pinPixel.hex || "")
+                        : "[DPA_PIN] 色块 " + highlightHex,
+                  ),
+                  h("span", { className: "dpa-spacer" }),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dpa-btn dpa-btn-active",
+                      onClick: () => {
+                        const cmd = formatDpaPinPrompt({
+                          primary: state.primary || title,
+                          region: pinRegion,
+                          pixel: pinPixel,
+                          color: (pinPixel && pinPixel.hex) || highlightHex,
+                        });
+                        notifyCopied(cmd);
+                      },
+                    },
+                    "复制 [DPA_PIN] 指令",
+                  ),
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "dpa-btn",
+                      onClick: () => {
+                        setPinRegion(null);
+                        setPinPixel(null);
+                      },
+                    },
+                    "清除",
+                  ),
                 )
               : null,
             h(

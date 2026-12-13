@@ -945,6 +945,23 @@ def patch_draw(
     return {**report, 'output': str(out)}
 
 
+_PATCH_DSL_SYNTAX_HINT = (
+    'Use semicolon-separated op:args=value directives: '
+    'pal:SYM=RRGGBB|null; px:x,y=SYM; rect:x,y,w,h=SYM; '
+    'row:y[@hash4]=str; sub:x,y=r0/r1; swap:OLD=NEW.'
+)
+_PATCH_DSL_COPY_FIX = '--patch-dsl "pal:C=4CE8FF; sub:0,0=CC/CC; swap:a=C"'
+
+
+def _patch_dsl_error(message, *, copy_fix=_PATCH_DSL_COPY_FIX):
+    return PixelArtError(
+        message,
+        fix_hint=_PATCH_DSL_SYNTAX_HINT,
+        error_code='INVALID_PATCH_DSL',
+        copy_fix=copy_fix,
+    )
+
+
 def _parse_dsl_color_value(raw_val, *, context):
     token = raw_val.strip()
     if token.lower() in ('null', 'none'):
@@ -989,17 +1006,17 @@ def parse_patch_dsl_for_grid(dsl_text, spec, *, regions=None):
 
     statements = [part.strip() for part in dsl_text.split(';') if part.strip()]
     if not statements:
-        raise PixelArtError('patch-dsl: DSL payload contains no statements')
+        raise _patch_dsl_error('patch-dsl: DSL payload contains no statements')
 
     for stmt in statements:
         if ':' not in stmt or '=' not in stmt:
-            raise PixelArtError(
+            raise _patch_dsl_error(
                 f'patch-dsl: invalid statement {stmt!r}; expected op:args=value'
             )
         op, rest = stmt.split(':', 1)
         op = op.strip().lower()
         if '=' not in rest:
-            raise PixelArtError(
+            raise _patch_dsl_error(
                 f'patch-dsl: invalid statement {stmt!r}; missing "=" separator'
             )
         lhs, rhs = rest.split('=', 1)
@@ -1109,7 +1126,7 @@ def parse_patch_dsl_for_grid(dsl_text, spec, *, regions=None):
                 if not changed_any and not region_edits and not row_edits:
                     row_edits.append({'y': 0, 'row': ''.join(working[0])})
         else:
-            raise PixelArtError(
+            raise _patch_dsl_error(
                 f'patch-dsl: unknown directive {op!r}; expected pal, px, rect, row, sub or swap'
             )
 
@@ -1165,7 +1182,7 @@ def parse_patch_dsl_for_draw(dsl_text, spec, base_sha256, *, regions=None):
 
     statements = [part.strip() for part in dsl_text.split(';') if part.strip()]
     if not statements:
-        raise PixelArtError('patch-dsl: DSL payload contains no statements')
+        raise _patch_dsl_error('patch-dsl: DSL payload contains no statements')
 
     ops = deepcopy(spec.get('operations') or [])
     replaced_all = False
@@ -1173,13 +1190,13 @@ def parse_patch_dsl_for_draw(dsl_text, spec, base_sha256, *, regions=None):
 
     for stmt in statements:
         if ':' not in stmt or '=' not in stmt:
-            raise PixelArtError(
+            raise _patch_dsl_error(
                 f'patch-dsl: invalid statement {stmt!r}; expected op:args=value'
             )
         op, rest = stmt.split(':', 1)
         op = op.strip().lower()
         if '=' not in rest:
-            raise PixelArtError(
+            raise _patch_dsl_error(
                 f'patch-dsl: invalid statement {stmt!r}; missing "=" separator'
             )
         lhs, rhs = rest.split('=', 1)

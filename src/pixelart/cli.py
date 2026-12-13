@@ -1418,6 +1418,15 @@ def main(argv=None):
                     'Ensure every string in rows has the exact same character count.'
                 )
                 hint_doc = hint_doc or 'references/formats.md'
+            elif 'patch-dsl:' in low:
+                error_code = error_code or 'INVALID_PATCH_DSL'
+                fix_hint = (
+                    'Use semicolon-separated op:args=value directives: '
+                    'pal:SYM=RRGGBB|null; px:x,y=SYM; rect:x,y,w,h=SYM; '
+                    'row:y[@hash4]=str; sub:x,y=r0/r1; swap:OLD=NEW.'
+                )
+                if copy_fix is None:
+                    copy_fix = '--patch-dsl "pal:C=4CE8FF; sub:0,0=CC/CC; swap:a=C"'
             elif 'palette' in low or 'version' in low or 'kind' in low:
                 hint_doc = hint_doc or 'references/formats.md'
         if error_code:

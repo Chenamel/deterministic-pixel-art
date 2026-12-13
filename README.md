@@ -20,7 +20,7 @@ Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal anima
 
 | Core Engine | Agent Cold Start | CLI Token Output | Verification |
 | :--- | :--- | :--- | :--- |
-| **6×–19× faster** | **-65% `SKILL.md`** | **-50% to -71% `--compact`** | **500 tests · 43 baselines** |
+| **6×–19× faster** | **-65% `SKILL.md`** | **-50% to -71% `--compact`** | **502 tests · 43 baselines** |
 | `analyze_advisory` 19.4×, `inspect_image` 19.1× | `~3,734 → ~1,301` tokens | `RLE-Grid` 2.4×–6.1×, `.pdl` IR 19.2× | Binary alpha, zero pixel drift |
 
 ## Visual Proof
@@ -49,9 +49,9 @@ Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal anima
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
 | **AI Coding Agents** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
-| **DSH Plugin (`0.3.0`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.0` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
-| **SkillHub (`1.6.0`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
-| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.0.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
+| **DSH Plugin (`0.3.1`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.1` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
+| **SkillHub (`1.6.1`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
+| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.1.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
 
 **Paste into any AI agent with terminal and file access:**
 
@@ -87,7 +87,7 @@ This creates a native **16×16 PNG** and a **128×128 nearest-neighbor preview**
 ## Core Workflows & Agent Ergonomics
 
 - **Hard-edged native grids & editable sources:** Every asset keeps its JSON v1 spec (`grid`, `draw`, `atlas`, or `RLE-Grid`) alongside 1× PNGs and nearest-neighbor previews.
-- **Zero-drift scoped edits:** Atomic `patch-grid`, `patch-draw`, and `png-native` updates modify only declared regions or palette keys. Cross-shell `--patch-dsl` (`rect(...)`, `px(...)`, `replace(...)`) avoids Windows PowerShell JSON quoting breakage.
+- **Zero-drift scoped edits:** Atomic `patch-grid`, `patch-draw`, and `png-native` updates modify only declared regions or palette keys. Cross-shell `--patch-dsl` (`pal:SYM=HEX`, `px:x,y=SYM`, `rect:x,y,w,h=SYM`, `sub:x,y=r0/r1`, `swap:OLD=NEW`) avoids Windows PowerShell JSON quoting breakage.
 - **Self-healing CLI & QA guards:** Error payloads include a one-line `copy_fix` recovery hint; `--compact` trims JSON output by 50%–71%; OKLab value-regression checks flag low-contrast or muddy shading before delivery.
 
 | Goal | Start Here |

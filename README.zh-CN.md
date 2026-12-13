@@ -20,7 +20,7 @@
 
 | 核心引擎速度 | Agent 冷启动成本 | CLI 输出体积 | 确定性验证 |
 | :--- | :--- | :--- | :--- |
-| **提速 6×–19×** | **`SKILL.md` 省 65%** | **`--compact` 省 50%–71%** | **500 项单测 · 43 基线** |
+| **提速 6×–19×** | **`SKILL.md` 省 65%** | **`--compact` 省 50%–71%** | **502 项单测 · 43 基线** |
 | `analyze_advisory` 19.4×、`inspect_image` 19.1× | `~3,734 → ~1,301` tokens | `RLE-Grid` 压缩 2.4×–6.1×、`.pdl` IR 19.2× | 二值 Alpha，范围外零像素偏移 |
 
 ## 实机效果
@@ -49,9 +49,9 @@
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
 | **通用 AI 编程助手** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
-| **DSH 插件（`0.3.0`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.0`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
-| **SkillHub（`1.6.0`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
-| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.0.zip` |
+| **DSH 插件（`0.3.1`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.1`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
+| **SkillHub（`1.6.1`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
+| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.1.zip` |
 
 **直接把下面这段话发给支持终端与文件读写的 AI 助手：**
 
@@ -87,7 +87,7 @@ python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.p
 ## 核心工作流与 Agent 适配
 
 - **原生整数网格与可编辑源文件**：每张 PNG 同步保留 JSON v1 规格（`grid` / `draw` / `atlas` / `RLE-Grid`），最近邻整数倍放大，无 AI 涂抹发糊。
-- **范围外零偏移的局部修改**：`patch-grid`、`patch-draw` 与 `png-native` 原子校验编辑边界；跨 Shell 免转义 `--patch-dsl`（`rect(...)` / `px(...)` / `replace(...)`）规避 Windows PowerShell 引号破坏。
+- **范围外零偏移的局部修改**：`patch-grid`、`patch-draw` 与 `png-native` 原子校验编辑边界；跨 Shell 免转义 `--patch-dsl`（`pal:SYM=HEX` / `px:x,y=SYM` / `rect:x,y,w,h=SYM` / `sub:x,y=r0/r1` / `swap:OLD=NEW`）规避 Windows PowerShell 引号破坏。
 - **自愈 CLI 与自动质检**：错误载荷自带单行 `copy_fix` 修复建议；`--compact` 缩减 50%–71% 输出体积；OKLab 明度回归守卫会在交付前拦住发灰、缺对比度的问题。
 
 | 你的需求 | 从这里开始 |

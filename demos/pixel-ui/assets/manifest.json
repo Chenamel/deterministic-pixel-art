@@ -40,10 +40,10 @@
     }
   },
   "source_recipes": {
-    "buttons.py": "0c255b01cc1190b5fc32b100f73d7ed8eb1a7d5a77fe81dbf36db107fbfe2477",
-    "courier128.py": "c9d0c6bad1398bff2321a62a0a3a8a3d76ee73997f35f339f86897daa7c97dcc",
-    "icons.py": "1016d3e322a8dda0dde10405456889c90df5c045c82135c3ccd900d3e37467bb",
-    "_common.py": "c5c0d5a7a8c5440eab5598e9d708d9cb0ecc0b5a64e65a449b2fd4e615e5fc05"
+    "buttons.py": "aee1a27525802c320b9d4101e1e067f2e595246faa6d7452b0d8ba4ee3108e19",
+    "courier128.py": "dcfa667843526d1fef29d5e9bd92e68a4c6aa26ebad7ca10884da95285c05afe",
+    "icons.py": "56fd1b909a2c9de9483ffae6e27ca7381ae467f2188aa38c8c43583e341a66dd",
+    "_common.py": "a4bbed6a065c775bdb90e993bc42795ea6279fdfa30b62704e07c6306bf7a196"
   },
   "parameters": {
     "buttons": {

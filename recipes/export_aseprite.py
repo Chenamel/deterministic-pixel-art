@@ -883,6 +883,7 @@ def build_parser() -> argparse.ArgumentParser:
         action='store_true',
         help='Skip post-write lossless round-trip verification.',
     )
+    cli.add_argument('--compact', action='store_true', help='Emit compact single-line JSON output.')
     return cli
 
 
@@ -892,7 +893,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = cli.parse_args(argv)
     if args.inspect is not None:
         result = inspect_aseprite(args.inspect, include_images=False)
-        print(json.dumps(result, ensure_ascii=False))
+        print(json.dumps(result, ensure_ascii=False, separators=(',', ':') if args.compact else None))
         return
     if args.out is None:
         cli.error('--out is required unless --inspect is used')
@@ -923,7 +924,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             force=args.force,
             verify=verify,
         )
-    print(json.dumps(result, ensure_ascii=False))
+    print(json.dumps(result, ensure_ascii=False, separators=(',', ':') if args.compact else None))
 
 
 if __name__ == '__main__':

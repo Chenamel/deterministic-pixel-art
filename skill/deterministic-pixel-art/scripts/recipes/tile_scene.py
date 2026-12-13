@@ -1,4 +1,8 @@
 """Arrange named atlas tiles into an explicit scene, with portable source files."""
+import sys
+
+sys.dont_write_bytecode = True
+
 from io import BytesIO
 import hashlib
 import json

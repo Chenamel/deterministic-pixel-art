@@ -1,4 +1,8 @@
 """Preview a single PNG repeated three times along explicitly chosen axes."""
+import sys
+
+sys.dont_write_bytecode = True
+
 import hashlib
 from io import BytesIO
 from math import isqrt

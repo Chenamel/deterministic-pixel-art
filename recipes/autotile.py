@@ -10,6 +10,8 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sys
+
+sys.dont_write_bytecode = True
 import xml.etree.ElementTree as ET
 
 from PIL import Image
@@ -879,6 +881,7 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--theme", choices=("grass", "stone"), default="grass")
     cli.add_argument("--tile-size", type=int, default=16)
     cli.add_argument("--out-dir", type=Path, required=True)
+    cli.add_argument("--compact", action="store_true", help="Emit compact single-line JSON output.")
     args = cli.parse_args(argv)
 
     bundle = generate_example_bundle(
@@ -894,7 +897,8 @@ def main(argv: list[str] | None = None) -> int:
             target.write_text(str(payload), encoding="utf-8", newline="\n")
         written.append(name)
 
-    print(json.dumps({"out_dir": str(args.out_dir), "files": sorted(written)}))
+    payload = {"out_dir": str(args.out_dir), "files": sorted(written)}
+    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":") if args.compact else None))
     return 0
 
 

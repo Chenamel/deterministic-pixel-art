@@ -515,6 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cli.add_argument('--out-dir', type=Path, required=True, help='Output directory.')
     cli.add_argument('--force', action='store_true', help='Overwrite existing outputs.')
+    cli.add_argument('--compact', action='store_true', help='Emit compact single-line JSON output.')
     return cli
 
 
@@ -524,7 +525,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = cli.parse_args(argv)
     img = build_iso_crate_tower()
     report = export_iso_scene(img, args.out_dir, name=args.demo, force=args.force)
-    print(json.dumps(report, ensure_ascii=False))
+    print(json.dumps(report, ensure_ascii=False, separators=(',', ':') if args.compact else None))
 
 
 if __name__ == '__main__':

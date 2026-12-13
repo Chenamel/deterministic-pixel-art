@@ -1311,6 +1311,7 @@ def build_parser() -> argparse.ArgumentParser:
     cli.add_argument('--out-dir', type=Path, required=True, help='Output directory for frames + animation.json.')
     cli.add_argument('--aseprite', type=Path, default=None, help='Optional path to also export .aseprite.')
     cli.add_argument('--force', action='store_true', help='Overwrite existing output directory/files.')
+    cli.add_argument('--compact', action='store_true', help='Emit compact single-line JSON output.')
     return cli
 
 
@@ -1332,7 +1333,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             verify=True,
         )
         report['aseprite'] = ase_report
-    print(json.dumps(report, ensure_ascii=False))
+    print(json.dumps(report, ensure_ascii=False, separators=(',', ':') if args.compact else None))
 
 
 if __name__ == '__main__':

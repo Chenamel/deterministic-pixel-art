@@ -1,9 +1,10 @@
 # Deterministic Pixel Art
 
-[简体中文](README.zh-CN.md) · [MIT](LICENSE) · [Releases](https://github.com/Chenamel/deterministic-pixel-art/releases) · [AI Install Guide](INSTALL.md) · [Changelog](CHANGELOG.md)
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Chenamel/deterministic-pixel-art/releases) · [AI Install Guide](INSTALL.md) · [DSH Plugin](integrations/dsh/README.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 [![Release](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
 [![Main branch checks](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
+[![npm DSH plugin](https://img.shields.io/npm/v/dsh-skill-deterministic-pixel-art?style=flat-square&label=DSH%20npm&color=cb3837)](https://www.npmjs.com/package/dsh-skill-deterministic-pixel-art)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](INSTALL.md)
 [![MIT license](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
@@ -13,39 +14,56 @@
   <img alt="Deterministic Pixel Art — editable pixels, exact changes" src="docs/images/brand/header-en-light.png" width="1152">
 </picture>
 
-**Let AI agents draw crisp, hard-edged pixel art—and edit only the part you asked to change.**
+**Let AI agents draw crisp, hard-edged pixel art—and edit only the exact pixels you asked to change.**
 
-Create game icons, sprites, inventory UI, and multi-item sprite sheets that always come back with editable sources, native-size PNGs, and enlarged previews.
+Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal animations, and `.aseprite` files with editable sources, native-size PNGs, and nearest-neighbor previews. Python 3.10+ stdlib and Pillow only—zero extra runtime dependencies.
 
-- **Hard-edged native grids, never AI blur:** Direct integer grids and drawing primitives with exact nearest-neighbor scaling.
-- **Editable source alongside every PNG:** Every generated asset keeps its JSON v1 spec (`grid`, `draw`, or `atlas`) for deterministic iteration.
-- **Zero-drift scoped edits:** Atomic `patch-grid`, `patch-draw`, and `png-native` updates modify only declared regions or palette entries—surrounding pixels and alpha stay untouched.
+| Core Engine | Agent Cold Start | CLI Token Output | Verification |
+| :--- | :--- | :--- | :--- |
+| **6×–19× faster** | **-65% `SKILL.md`** | **-50% to -71% `--compact`** | **500 tests · 43 baselines** |
+| `analyze_advisory` 19.4×, `inspect_image` 19.1× | `~3,734 → ~1,301` tokens | `RLE-Grid` 2.4×–6.1×, `.pdl` IR 19.2× | Binary alpha, zero pixel drift |
 
-![Original travel kit: six 32px items with glass, paper, leather and metal materials, composed into an inventory panel](demos/travel-kit/assets/overview.png)
+## Visual Proof
 
-[Travel kit demo](demos/travel-kit/README.md) · [Native UI PNG](demos/travel-kit/assets/ui.png) · [Item atlas source](demos/travel-kit/assets/after.json). Six 32×32 items combined into a 192×160 inventory UI with matching editable specs and previews.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Original travel kit: six 32px items composed into a 192x160 inventory panel" src="demos/travel-kit/assets/overview.png" width="100%">
+      <br>
+      <sub><b>Multi-item atlas & UI panel</b> — Six 32×32 items composed into a 192×160 panel with editable specs (<a href="demos/travel-kit/README.md">demo</a> · <a href="demos/travel-kit/assets/ui.png">1× PNG</a> · <a href="demos/travel-kit/assets/after.json">JSON source</a>).</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Travel kit before and after replacing only the lantern glass, with exact changed-pixel mask" src="demos/travel-kit/assets/scoped-edit.png" width="100%">
+      <br>
+      <sub><b>Zero-drift scoped edit</b> — Only <b>106 pixels</b> inside the lantern glass changed; frame, coordinates, and the other five items stay byte-identical (<a href="demos/travel-kit/README.md#replace-one-named-item">walkthrough</a> · <a href="docs/usage.md#change-one-grid-color">recolor</a>).</sub>
+    </td>
+  </tr>
+</table>
 
-![Travel kit before and after replacing only the lantern glass, with the exact changed-pixel mask](demos/travel-kit/assets/scoped-edit.png)
+![Deterministic v1.6.0 game-asset recipes: isometric 2:1 tower, Blob-47 autotile atlas, fixed-point SDF organic sprites, tangent-space normal map with OKLCH palette ramp, and RotSprite skeletal animation frames](docs/images/v16-recipes-showcase.png)
 
-Here only **106 pixels inside the lantern cell changed—zero outside**. The lantern's frame, atlas coordinates, and the other five items stay identical. Try [the named-item replacement walkthrough](demos/travel-kit/README.md#replace-one-named-item) or [recolor one grid shade](docs/usage.md#change-one-grid-color).
+<sub>Rendered directly from `recipes/` with zero external dependencies: 2:1 isometric scenes (`iso_scene.py`), Blob-47 terrain atlases (`autotile.py`), fixed-point SDF sprites (`sdf_organic.py`), EDT+Sobel normal maps & Bayer relighting (`normal_map.py` + `oklab_palette.py`), and RotSprite skeletal smear animations (`anim_rig.py`).</sub>
 
-**Latest stable release: v1.6.0** — [Download Skill ZIP or DSH plugin](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) · [Discussion & showcase](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). Delivers 6x-19x core engine speedups, shell-safe `--patch-dsl`, `RLE-Grid`, `--compact` CLI output, self-healing error payloads, value-regression QA guards, 11 new game-asset recipes (`.aseprite`, OKLCH, autotile, SDF, normal maps, anim rig, isometric, declarative `.pdl` IR, local preview studio), railroad `SKILL.md` (-65% tokens), and DSH `0.3.0` (`[DPA_PIN]`, Node `>=20`).
+## Quick Install
 
-## Use with an AI agent
+| Channel | Best For | Setup |
+| :--- | :--- | :--- |
+| **AI Coding Agents** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
+| **DSH Plugin (`0.3.0`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.0` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
+| **SkillHub (`1.6.0`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
+| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.0.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
 
-1. **Any AI agent (Codex, Claude Code, Antigravity, Cursor)** — Paste this message to an assistant with terminal and file access:
+**Paste into any AI agent with terminal and file access:**
 
 > Read <https://github.com/Chenamel/deterministic-pixel-art/blob/main/INSTALL.md> and install deterministic-pixel-art from the latest stable release. Check that it supports my task, then generate a small sample PNG to confirm the setup works.
 
-Once installed, drive everything in plain language—for example:
+Once installed, drive workflows in plain language:
 - *"Make a 32×32 brass compass icon on a transparent background with crisp lighting on `#172033`, and keep the editable source."*
-- *"Create six matching 32×32 travel items and arrange them into a small inventory panel."*
+- *"Build a 47-tile grass Blob autotile sheet at 16×16 and export Godot `.tres` metadata."*
 - *"Recolor only the lantern glass in this PNG to amber while keeping the outline and everything else unchanged."*
 
-2. **DSH (DeepSeek Harness) plugin (`0.3.0`)** — Follow the [DSH quick-start](integrations/dsh/README.md) to install via npm (`dsh-skill-deterministic-pixel-art@0.3.0`) or the release archive with live `Pixel Preview` and `[DPA_PIN]` tracking.
-3. **Virtual env & `npx skills`** — See the [AI Installation Guide](INSTALL.md) for isolated `.venv` setup and optional `npx skills` commands.
-
-## Use from the command line
+<details>
+<summary><b>Use directly from the command line (Python 3.10+ & Pillow)</b></summary>
 
 Requires Python 3.10+ and Pillow `>=10.4,<13` (pinned to Pillow 12.3.0 in `requirements.txt` for reproducible builds).
 
@@ -59,46 +77,66 @@ Activate with `.\.venv\Scripts\Activate.ps1` (PowerShell) or `source .venv/bin/a
 
 ```sh
 python -m pip install -r requirements.txt
-python src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png
+python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png --compact
 ```
 
-This creates a native **16×16 PNG** and a **128×128 nearest-neighbor preview** inside `output/`. Keep the editable source alongside the PNG; overwriting existing files requires `--force`.
+This creates a native **16×16 PNG** and a **128×128 nearest-neighbor preview** in `output/`. Overwriting existing files requires `--force`.
 
-## Common workflows
+</details>
 
-| Goal | Start here |
-|---|---|
+## Core Workflows & Agent Ergonomics
+
+- **Hard-edged native grids & editable sources:** Every asset keeps its JSON v1 spec (`grid`, `draw`, `atlas`, or `RLE-Grid`) alongside 1× PNGs and nearest-neighbor previews.
+- **Zero-drift scoped edits:** Atomic `patch-grid`, `patch-draw`, and `png-native` updates modify only declared regions or palette keys. Cross-shell `--patch-dsl` (`rect(...)`, `px(...)`, `replace(...)`) avoids Windows PowerShell JSON quoting breakage.
+- **Self-healing CLI & QA guards:** Error payloads include a one-line `copy_fix` recovery hint; `--compact` trims JSON output by 50%–71%; OKLab value-regression checks flag low-contrast or muddy shading before delivery.
+
+| Goal | Start Here |
+| :--- | :--- |
 | One-step delivery & packaging bundle | `recipes/asset_toolkit.py`, [toolkit guide](skill/deterministic-pixel-art/references/toolkit.md) |
-| Item sets & inventory UI | [Travel kit demo & UI panel](demos/travel-kit/README.md) |
-| Small symmetric icons | [Transparent grid](examples/transparent-grid.json), [mirrored gem](examples/gem-16.json) |
-| Asymmetric sprites | [32×32 ship](examples/asymmetric-ship-32.json), [pixel-art guide](skill/deterministic-pixel-art/references/pixel-art.md) |
-| Buttons & multi-state UI | [Generic panel](examples/generic-panel-96x40.json), [UI guide](skill/deterministic-pixel-art/references/ui.md), [Python recipes](skill/deterministic-pixel-art/references/recipes.md) |
-| Edit an existing PNG or atlas cell | [Import, replace-cell & verify](docs/usage.md#edit-a-named-atlas-cell) |
-| Check for stray specks or broken parts | [Image inspection](skill/deterministic-pixel-art/references/text-workflow.md), [review guide](skill/deterministic-pixel-art/references/review.md) |
+| Item sets & inventory UI | [Travel kit demo](demos/travel-kit/README.md), [UI guide](skill/deterministic-pixel-art/references/ui.md), [browser UI demo](demos/pixel-ui/README.md) |
+| Icons & asymmetric sprites | [Mirrored gem](examples/gem-16.json), [32×32 ship](examples/asymmetric-ship-32.json), [pixel-art guide](skill/deterministic-pixel-art/references/pixel-art.md) |
+| Edit an existing PNG or atlas cell | [Import, replace-cell & verify](docs/usage.md#edit-a-named-atlas-cell), [more CLI examples](docs/usage.md) |
 | Multi-chunk large scenes | [Chunk contracts](skill/deterministic-pixel-art/references/chunking.md), [four-part bridge demo](demos/chunk-scene/README.md) |
-| Minecraft-style UI slots | [Optional Minecraft guide](skill/deterministic-pixel-art/references/minecraft.md) |
+| Custom Python generators & Minecraft UI | [Format reference](skill/deterministic-pixel-art/references/formats.md), [Minecraft guide](skill/deterministic-pixel-art/references/minecraft.md) |
 
-See [more command examples](docs/usage.md) for scoped color replacements, [the format reference](skill/deterministic-pixel-art/references/formats.md) if you write your own generators, and [the browser UI demo](demos/pixel-ui/README.md) for checking real font fit and hover states.
+## Game-Asset Pipelines
 
-## What to keep in mind
+Full one-line CLI syntax for all 11 modules is indexed in [advanced-recipes.md](skill/deterministic-pixel-art/references/advanced-recipes.md).
 
-- **Made for hard-edged pixel art:** Exact PNG edits require static, single-frame PNGs at up to 8-bit channel depth. Keep your editable spec or original PNG when planning later revisions.
-- **Checks assist your eyes—always check 1×:** Built-in checks catch unintended pixel drift, disconnected bits, and isolated specks, but readability and style still need a quick look at native size on the real target background.
-- **Full engineering & test boundaries:** Reproducible test baselines, supported runtime ranges, and external agent trial notes are documented in [Verification details & limits](docs/verification.md).
+| Module | Capability |
+| :--- | :--- |
+| `recipes/scene_ir.py` | Declarative 9-anchor `.pdl` / JSON scene IR compiled to `grid`, `draw`, `atlas`, or `state-set` |
+| `recipes/pixel_repair.py` | Pixel QA diagnosis, explicit auto-repair (`de-corner`, `de-stray`, binary alpha, symmetry) & 3-column `DIFF(!)` |
+| `recipes/explore.py` | Single-turn parameter grid search (≤32 variants) scored into a Top-K `1× + 6×` contact sheet |
+| `recipes/autotile.py` | Dual-Grid (`5 → 16`) & Blob-47 (`13 → 47`) terrain atlases + Godot `.tres` & Tiled `.tsx` |
+| `recipes/sdf_organic.py` | Fixed-point 2D SDF + `smin` CSG organic sprites with Bayer dithering → PNG + JSON v1 `grid` |
+| `recipes/normal_map.py` | Dual-channel EDT + Sobel tangent-space normal maps (`--flip-y` for DirectX) & palette-locked relighter |
+| `recipes/anim_rig.py` | Procedural skeletal rigs, pixel-perfect rotation (`rotsprite` / `clean_edge`) & smear frames |
+| `recipes/iso_scene.py` | Strict 2:1 pixel-art isometric primitives and heightmap scenes → PNG + `grid` + 3× preview |
+| `recipes/oklab_palette.py` | OKLCH hue-shifted ramps, lossless ramp swaps, and foreground-protected quantization |
+| `recipes/export_aseprite.py` | Pure-Python `.aseprite` binary exporter (layers, cels, palette, tags) with round-trip inspection |
+| `recipes/studio.py` | Zero-build local Preview Studio server (`[DPA_PIN]` feedback) or offline HTML preview export |
 
-## Help and contribute
+## Scope & Verification
 
-Found a bug, setup snag, or workflow gap? [Open an issue](https://github.com/Chenamel/deterministic-pixel-art/issues) with the command, error message, Python/Pillow versions, and a tiny sample input if possible, or join [Discussion #30](https://github.com/Chenamel/deterministic-pixel-art/discussions/30). See [Contributing](CONTRIBUTING.md) before sending code changes.
+- **Built for hard-edged pixel art:** Exact PNG edits target static, single-frame PNGs up to 8-bit channel depth. Keep your JSON spec or original PNG for later revisions.
+- **Checks assist your eyes—inspect at 1×:** Built-in checks catch pixel drift, disconnected bits, stray specks, and value collapse, while silhouette readability on the real target background still calls for a quick visual check at native scale.
+- **Reproducible boundaries:** Supported Python/Pillow matrices, baseline coverage, and external agent trial notes are documented in [Verification details & limits](docs/verification.md).
 
-## Development checks
+<details>
+<summary><b>Development checks & repository layout</b></summary>
 
 ```sh
 python -m pip install -r requirements-dev.txt
 python -B tools/check.py
 ```
 
-Source code lives in `src/`, example scripts in `recipes/`, and Skill docs in `skill-content/`. Running `tools/package_skill.py` regenerates the self-contained Skill under `skill/`. See [the source-to-Skill map](CONTRIBUTING.md#source-and-generated-skill), [formatting scope](CONTRIBUTING.md#python-formatting), and [fixture provenance](docs/PROVENANCE.md).
+Runtime source lives in `src/`, asset pipelines in `recipes/`, and Skill authoring files in `skill-content/`. Running `tools/package_skill.py` regenerates the standalone Skill under `skill/`. See [Contributing](CONTRIBUTING.md), [source-to-Skill map](CONTRIBUTING.md#source-and-generated-skill), and [fixture provenance](docs/PROVENANCE.md).
 
-## License
+</details>
+
+## Help, Contribute & License
+
+Found a bug or workflow gap? [Open an issue](https://github.com/Chenamel/deterministic-pixel-art/issues) with the command, error message, Python/Pillow versions, and a minimal input, or join [Discussion #30](https://github.com/Chenamel/deterministic-pixel-art/discussions/30).
 
 Code, original artwork, and the standalone Skill are licensed under [MIT](LICENSE). Repository previews use Silkscreen Regular ([SIL OFL 1.1](demos/pixel-ui/fonts/OFL.txt)) and Fusion Pixel Font ([SIL OFL 1.1](assets/brand/font-notices/README.md)), which are not bundled in the Skill ZIP. Pillow and development-only PyYAML/Ruff are installed separately via pip.

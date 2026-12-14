@@ -1,6 +1,6 @@
 # Advanced Recipes Index
 
-High-density CLI index for all 11 advanced modules under `scripts/recipes/`. Run with `python -B`; replace `<r>` with `deterministic-pixel-art/scripts/recipes`.
+High-density CLI index for all 12 advanced modules under `scripts/recipes/`. Run with `python -B`; replace `<r>` with `deterministic-pixel-art/scripts/recipes`.
 
 | Module | Best For | One-Line Command |
 | --- | --- | --- |
@@ -15,3 +15,4 @@ High-density CLI index for all 11 advanced modules under `scripts/recipes/`. Run
 | `oklab_palette` | OKLCH hue-shifted ramps (`ramp`), lossless ramp swap (`swap`) & foreground-protected color quantization (`quantize`) | `python -B <r>/oklab_palette.py ramp --base "#3B8C4A" --steps 5` (`swap --in a.png --out b.png --src ... --dst ...`; `quantize --in a.png --out q.png --max-colors 8`) |
 | `export_aseprite` | Pure-Python `.aseprite` binary exporter (layers, cels, palette, tags) with round-trip verification & JSON inspector | `python -B <r>/export_aseprite.py --spec asset.json --out asset.aseprite` (`--png`, `--animation`, or `--inspect asset.aseprite`) |
 | `studio` | Zero-build local Preview Studio server (`[DPA_PIN]` feedback) or self-contained offline HTML preview export | `python -B <r>/studio.py --dir out --export-html preview.html` (or `--dir out --port 0` for local HTTP server) |
+| `benchmark` | DPA-Bench: seed-locked 6-task AI agent deliverable benchmark with anti-cheat re-render verifier, `contact-sheet.png` & leaderboard | `python -B <r>/benchmark.py init --out-dir bench` (`score --dir bench --model MyModel`, `compare --scorecards a.json b.json`, `self-test --out-dir st`) |

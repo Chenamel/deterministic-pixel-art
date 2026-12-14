@@ -24,6 +24,8 @@ DOC_FILES = (
     ROOT / 'README.zh-CN.md',
     ROOT / 'docs/usage.md',
     ROOT / 'docs/usage.zh-CN.md',
+    ROOT / 'docs/benchmark.md',
+    ROOT / 'docs/benchmark.zh-CN.md',
     ROOT / 'INSTALL.md',
 )
 
@@ -187,6 +189,7 @@ class DocCliContractTests(unittest.TestCase):
             'asset_toolkit.py',
             'scene_ir.py',
             'oklab_palette.py',
+            'benchmark.py',
         }
         checked_commands = 0
 

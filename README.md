@@ -123,6 +123,18 @@ Full one-line CLI syntax for all 11 modules is indexed in [advanced-recipes.md](
 - **Checks assist your eyes—inspect at 1×:** Built-in checks catch pixel drift, disconnected bits, stray specks, and value collapse, while silhouette readability on the real target background still calls for a quick visual check at native scale.
 - **Reproducible boundaries:** Supported Python/Pillow matrices, baseline coverage, and external agent trial notes are documented in [Verification details & limits](docs/verification.md).
 
+## AI Agent Benchmark (`DPA-Bench`)
+
+Anyone who installs the Skill can benchmark any AI model or coding agent (Claude, Gemini, GPT, DeepSeek, Qwen, or local models) on 6 real-world pixel-art deliverables with zero API keys, independent source-to-PNG re-rendering, and 7 anti-cheat gates:
+
+```sh
+python -B recipes/benchmark.py init --out-dir ./bench_run --seed 2026 --compact
+# Have your AI agent complete ./bench_run/TASKS.md
+python -B recipes/benchmark.py score --dir ./bench_run --model "MyModel" --compact
+```
+
+Outputs a tamper-evident `scorecard.json` (`0–100`, Grade `S/A/B/C/F`), a 1120×680 visual proof sheet (`contact-sheet.png`), and a blinded `visual-rubric.md`. See the full [DPA-Bench Guide](docs/benchmark.md) (including `compare` leaderboards and `self-test`).
+
 <details>
 <summary><b>Development checks & repository layout</b></summary>
 

@@ -1,20 +1,20 @@
 ---
 name: deterministic-pixel-art
-description: Bilingual installer for Deterministic Pixel Art v1.6.2 (verified online install with retries or offline local ZIP mode). Installs the deterministic pixel sprite, tile, UI, lossless PNG editing Skill, and DPA-Bench benchmark with SHA-256 verification.
+description: Bilingual installer for Deterministic Pixel Art v1.6.1 (verified online install with retries or offline local ZIP mode). Installs the deterministic pixel sprite, tile, UI, and lossless PNG editing Skill with SHA-256 verification.
 slug: deterministic-pixel-art
-version: 1.6.2
+version: 1.6.1
 displayName: Deterministic Pixel Art
-summary: Install Deterministic Pixel Art v1.6.2 (supports retryable online download and verified offline --archive ZIP install) for sprites, UI, scenes, scoped PNG/grid/draw edits, and DPA-Bench AI agent benchmarking.
+summary: Install Deterministic Pixel Art v1.6.1 (supports retryable online download and verified offline --archive ZIP install) for sprites, UI, scenes, and scoped PNG/grid/draw edits.
 license: MIT
 homepage: https://github.com/Chenamel/deterministic-pixel-art
 tags: [pixel-art, image-editing, python, deterministic, sprites]
 ---
 
-# Deterministic Pixel Art 安装指南 / Installer (`v1.6.2`)
+# Deterministic Pixel Art 安装指南 / Installer (`v1.6.1`)
 
-本 SkillHub 入口只包含纯文本安装说明（`SKILL.md`）与校验安装脚本（[install.py](install.py)），用于在安全校验后部署完整的 **Deterministic Pixel Art v1.6.2**（含渲染与局部编辑 CLI、11 项游戏资产配方、DPA-Bench AI 基准测试和示例素材，[GitHub Release v1.6.2](https://github.com/Chenamel/deterministic-pixel-art/releases/tag/v1.6.2)）。
+本 SkillHub 入口只包含纯文本安装说明（`SKILL.md`）与校验安装脚本（[install.py](install.py)），用于在安全校验后部署完整的 **Deterministic Pixel Art v1.6.1**（含渲染与局部编辑 CLI、标准工作流配方和示例素材，[GitHub Release v1.6.1](https://github.com/Chenamel/deterministic-pixel-art/releases/tag/v1.6.1)）。
 
-This SkillHub package is a text-only verified installer containing this guide and [install.py](install.py). It verifies and deploys the full `v1.6.2` Skill archive (`SHA-256: b1cf052e8f8329a245ef93ab255cc2be96296183d97a7554de958eed66153d21`).
+This SkillHub package is a text-only verified installer containing this guide and [install.py](install.py). It verifies and deploys the full `v1.6.1` Skill archive (`SHA-256: 18739a9a4a13fe8a5ff4a3f7801c7a26c3c07449c0a762475ef172305f2e4ff2`).
 
 ---
 
@@ -36,7 +36,7 @@ Best suited for game icons, character sprites, UI panels, tile scenes, non-destr
 
 - **运行环境**：`Python >= 3.10`，安装后按需使用 `Pillow>=10.4,<13`（记录在目标目录的 `requirements.txt`）。
 - **安全与可靠性约束**：
-  - **严格校验固定 SHA-256**（`b1cf052e8f8329a245ef93ab255cc2be96296183d97a7554de958eed66153d21`）；校验失败立刻中止。
+  - **严格校验固定 SHA-256**（`18739a9a4a13fe8a5ff4a3f7801c7a26c3c07449c0a762475ef172305f2e4ff2`）；校验失败立刻中止。
   - **路径与大小防呆**：限制压缩包与解压总量各不超过 16 MiB，拒绝 `..` 路径穿越、反斜杠穿越、绝对路径与符号链接，也不覆盖已存在目录。
   - **内置网络重试 + 离线兜底**：默认最多重试 3 次；同时提供 `--archive` 参数支持读取本地已下载压缩包完全离线校验安装（不会偷偷请求未授权第三方域名）。
 
@@ -58,10 +58,10 @@ python install.py --destination ./skills/deterministic-pixel-art --retries 5 --t
 
 ### 1B. 国内网络受限或离线环境安装（推荐兜底）/ Offline install via `--archive`
 
-如果当前环境访问 GitHub 超时，可先通过浏览器或已有网络渠道从官方 Release 下载 `deterministic-pixel-art-v1.6.2.zip`，再传入 `--archive` 离线安装（脚本仍会严格核对相同的官方 `ARCHIVE_SHA256`）：
+如果当前环境访问 GitHub 超时，可先通过浏览器或已有网络渠道从官方 Release 下载 `deterministic-pixel-art-v1.6.1.zip`，再传入 `--archive` 离线安装（脚本仍会严格核对相同的官方 `ARCHIVE_SHA256`）：
 
 ```text
-python install.py --archive ./deterministic-pixel-art-v1.6.2.zip --destination ./skills/deterministic-pixel-art
+python install.py --archive ./deterministic-pixel-art-v1.6.1.zip --destination ./skills/deterministic-pixel-art
 ```
 
 若使用你信任的 HTTPS 镜像地址，也可显式通过 `--url https://...` 指定，安装器仍会在解压前核验同一官方 SHA-256，绝不放行被篡改的压缩包。

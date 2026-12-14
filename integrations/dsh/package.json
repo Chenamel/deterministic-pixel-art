@@ -1,6 +1,6 @@
 {
   "name": "dsh-skill-deterministic-pixel-art",
-  "version": "0.3.2",
+  "version": "0.3.1",
   "description": "在 DSH 对话中创作像素图与局部改稿，并提供原生 1× 像素级实时预览工作台（整数缩放、像素网格、吸管取色、色板高亮与 [DPA_PIN] 框选指令复制）。 Create and edit pixel art in DSH with an integrated native 1× pixel preview studio and [DPA_PIN] region feedback.",
   "type": "module",
   "main": "./index.js",

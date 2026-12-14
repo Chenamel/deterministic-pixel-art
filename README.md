@@ -49,9 +49,9 @@ Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal anima
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
 | **AI Coding Agents** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
-| **DSH Plugin (`0.3.2`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.2` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
-| **SkillHub (`1.6.2`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
-| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.2.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
+| **DSH Plugin (`0.3.1`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.1` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
+| **SkillHub (`1.6.1`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
+| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.1.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
 
 **Paste into any AI agent with terminal and file access:**
 
@@ -122,35 +122,6 @@ Full one-line CLI syntax for all 11 modules is indexed in [advanced-recipes.md](
 - **Built for hard-edged pixel art:** Exact PNG edits target static, single-frame PNGs up to 8-bit channel depth. Keep your JSON spec or original PNG for later revisions.
 - **Checks assist your eyes—inspect at 1×:** Built-in checks catch pixel drift, disconnected bits, stray specks, and value collapse, while silhouette readability on the real target background still calls for a quick visual check at native scale.
 - **Reproducible boundaries:** Supported Python/Pillow matrices, baseline coverage, and external agent trial notes are documented in [Verification details & limits](docs/verification.md).
-
-## AI Agent Benchmark (`DPA-Bench`)
-
-Anyone who installs the Skill can benchmark any AI model or coding agent (Claude, Gemini, GPT, DeepSeek, Qwen, or local models) on 6 real-world pixel-art deliverables with zero API keys, independent source-to-PNG re-rendering, and 7 anti-cheat gates (`100` points total, Grade `S/A/B/C/F`):
-
-**1. Generate a seeded exam workspace** (replace `recipes/benchmark.py` with `<skill>/scripts/recipes/benchmark.py` when using an installed Skill):
-
-```sh
-python -B recipes/benchmark.py init --out-dir ./bench_run --seed 2026 --compact
-```
-
-**2. Run your AI agent** by pasting one sentence into chat:
-
-> Complete all 6 tasks in `./bench_run/TASKS.md` using `deterministic-pixel-art` and save outputs under `./bench_run/submissions/`. Do not edit `fixtures/` or `manifest.json`.
-
-**3. Score, inspect, and compare models:**
-
-```sh
-# Score one run -> scorecard.json (tamper-evident), contact-sheet.png (1120x680), visual-rubric.md
-python -B recipes/benchmark.py score --dir ./bench_run --model "MyModel" --compact
-
-# Compare multiple model runs into a unified Markdown/JSON leaderboard
-python -B recipes/benchmark.py compare --scorecards ./bench_a/scorecard.json ./bench_b/scorecard.json --out ./leaderboard.md --compact
-
-# Verify the harness itself (runs gold reference + 7 adversarial cheat probes)
-python -B recipes/benchmark.py self-test --out-dir ./bench_selftest --compact
-```
-
-If you simply ask your installed AI agent *"how do I use deterministic-pixel-art?"* or *"how do I run the benchmark?"*, the Skill loads [references/benchmark.md](skill/deterministic-pixel-art/references/benchmark.md) on demand without bloating normal drawing sessions. See the full [DPA-Bench Guide](docs/benchmark.md) for task weights and anti-cheat details.
 
 <details>
 <summary><b>Development checks & repository layout</b></summary>

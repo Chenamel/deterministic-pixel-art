@@ -20,13 +20,10 @@ from pixelart.toolkit import parse_patch_dsl_for_grid
 DOC_FILES = (
     ROOT / 'skill-content/SKILL.md',
     ROOT / 'skill-content/references/advanced-recipes.md',
-    ROOT / 'skill-content/references/benchmark.md',
     ROOT / 'README.md',
     ROOT / 'README.zh-CN.md',
     ROOT / 'docs/usage.md',
     ROOT / 'docs/usage.zh-CN.md',
-    ROOT / 'docs/benchmark.md',
-    ROOT / 'docs/benchmark.zh-CN.md',
     ROOT / 'INSTALL.md',
 )
 
@@ -190,7 +187,6 @@ class DocCliContractTests(unittest.TestCase):
             'asset_toolkit.py',
             'scene_ir.py',
             'oklab_palette.py',
-            'benchmark.py',
         }
         checked_commands = 0
 

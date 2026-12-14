@@ -123,6 +123,18 @@ python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.p
 - **自动检查帮你防错，但别跳过缩回 1× 看图**：内置质检能自动拦截越界改动、断块、孤点与明度塌陷，但轮廓识别度和风格观感仍需在原尺寸和真实背景上亲眼确认。
 - **详细评测边界与支持环境**：完整基准、Python/Pillow 兼容矩阵与外部模型实测说明见 [验证结果与使用限制](docs/verification.zh-CN.md)。
 
+## AI Agent 基准测试（`DPA-Bench`）
+
+只要安装本 Skill，即可零 API Key、零额外依赖地评测任意 AI 模型或 Coding Agent（Claude、Gemini、GPT、DeepSeek、Qwen 或本地模型）在 6 项真实游戏美术交付物上的表现，全链路源码重渲染验真并内置 7 项反作弊门禁：
+
+```sh
+python -B recipes/benchmark.py init --out-dir ./bench_run --seed 2026 --compact
+# 让你的 AI Agent 按 ./bench_run/TASKS.md 完成 6 项交付
+python -B recipes/benchmark.py score --dir ./bench_run --model "MyModel" --compact
+```
+
+阅卷自动生成防篡改 `scorecard.json`（`0–100`、`S/A/B/C/F`）、1120×680 可视化拼图 `contact-sheet.png` 与盲测评审表 `visual-rubric.md`。完整考题、反作弊清单与多模型 `compare` 排行榜见 [DPA-Bench 使用指南](docs/benchmark.zh-CN.md)。
+
 <details>
 <summary><b>源码结构与开发检查</b></summary>
 

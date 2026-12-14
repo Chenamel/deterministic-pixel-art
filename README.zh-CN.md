@@ -49,9 +49,9 @@
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
 | **通用 AI 编程助手** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
-| **DSH 插件（`0.3.1`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.1`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
-| **SkillHub（`1.6.1`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
-| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.1.zip` |
+| **DSH 插件（`0.3.3`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.3`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
+| **SkillHub（`1.6.3`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
+| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.3.zip` |
 
 **直接把下面这段话发给支持终端与文件读写的 AI 助手：**
 

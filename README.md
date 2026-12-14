@@ -49,9 +49,9 @@ Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal anima
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
 | **AI Coding Agents** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
-| **DSH Plugin (`0.3.1`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.1` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
-| **SkillHub (`1.6.1`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
-| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.1.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
+| **DSH Plugin (`0.3.3`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.3` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
+| **SkillHub (`1.6.3`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
+| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.3.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
 
 **Paste into any AI agent with terminal and file access:**
 

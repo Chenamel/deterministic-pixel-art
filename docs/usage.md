@@ -2,7 +2,7 @@
 
 [中文](usage.zh-CN.md) · [README](../README.md)
 
-Run these from the repository root after the README setup (applies to `v1.6.1`). From another working directory, use absolute paths. For an installed Skill, replace `src/pixel_art.py` with `<skill>/scripts/pixel_art.py`, `examples/` with `<skill>/assets/`, and `recipes/` with `<skill>/scripts/recipes/`.
+Run these from the repository root after the README setup (applies to `v1.6.3`). From another working directory, use absolute paths. For an installed Skill, replace `src/pixel_art.py` with `<skill>/scripts/pixel_art.py`, `examples/` with `<skill>/assets/`, and `recipes/` with `<skill>/scripts/recipes/`.
 
 ## Shell-safe scoped edits (`--patch-dsl`)
 

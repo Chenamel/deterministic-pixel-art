@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3 (2026-12-14)
+
+- **Rollback of `v1.6.2` (`DPA-Bench` removed — DO NOT USE `v1.6.2` / DSH `0.3.2` / SkillHub `1.6.2`):** Reverts PR `#57` and `#58`, completely removing the experimental `DPA-Bench` script, references, and frontpage documentation from the main Skill package and restoring the clean `v1.6.1` runtime, `SKILL.md`, and docs. Anyone who installed `v1.6.2`, `dsh-skill-deterministic-pixel-art@0.3.2`, or SkillHub `1.6.2` should upgrade immediately to `v1.6.3` / DSH `0.3.3` / SkillHub `1.6.3`.
+- **DSH `0.3.3` & SkillHub `1.6.3`:** Repackages the clean `v1.6.3` Skill bundle across GitHub Releases, npm (`dsh-skill-deterministic-pixel-art@0.3.3`, with `0.3.2` deprecated), and SkillHub (`1.6.3`).
+- See [docs/releases/v1.6.3.md](docs/releases/v1.6.3.md) ([简体中文](docs/releases/v1.6.3.zh-CN.md)) for the rollback notice, checksums, and package status.
+
 ## 1.6.1 (2026-12-13)
 
 - **Documentation & CLI contract alignment:** Fixed `--patch-dsl` examples across `SKILL.md`, `README*.md`, and `docs/usage*.md` to use the real semicolon-separated `op:args=value` syntax (`pal:`, `px:`, `rect:`, `row:`, `sub:`, `swap:`), removed nonexistent `--compact` flags from `INSTALL.md` (`asset_toolkit.py deliver`) and `docs/usage*.md` (`replace-cell`, `verify`), added required `--grid-inline` to `explore.py --preset` examples, and clarified `"rle": true` and 2D `*N` repeats for `RLE-Grid`.

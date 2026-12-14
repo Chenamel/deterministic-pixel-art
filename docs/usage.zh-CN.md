@@ -2,7 +2,7 @@
 
 [English](usage.md) · [首页](../README.zh-CN.md)
 
-按首页步骤准备环境后，在仓库根目录运行以下命令（适用于 `v1.6.1`）。从其他目录运行时请使用绝对路径；如果使用已安装的 Skill，将 `src/pixel_art.py` 替换为 `<skill>/scripts/pixel_art.py`、`examples/` 替换为 `<skill>/assets/`、`recipes/` 替换为 `<skill>/scripts/recipes/`。
+按首页步骤准备环境后，在仓库根目录运行以下命令（适用于 `v1.6.3`）。从其他目录运行时请使用绝对路径；如果使用已安装的 Skill，将 `src/pixel_art.py` 替换为 `<skill>/scripts/pixel_art.py`、`examples/` 替换为 `<skill>/assets/`、`recipes/` 替换为 `<skill>/scripts/recipes/`。
 
 ## 跨 Shell 免转义局部改图（`--patch-dsl`）
 

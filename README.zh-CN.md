@@ -49,9 +49,9 @@
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
 | **通用 AI 编程助手** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
-| **DSH 插件（`0.3.1`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.1`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
-| **SkillHub（`1.6.1`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
-| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.1.zip` |
+| **DSH 插件（`0.3.2`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.2`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
+| **SkillHub（`1.6.2`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
+| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.2.zip` |
 
 **直接把下面这段话发给支持终端与文件读写的 AI 助手：**
 
@@ -125,15 +125,32 @@ python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.p
 
 ## AI Agent 基准测试（`DPA-Bench`）
 
-只要安装本 Skill，即可零 API Key、零额外依赖地评测任意 AI 模型或 Coding Agent（Claude、Gemini、GPT、DeepSeek、Qwen 或本地模型）在 6 项真实游戏美术交付物上的表现，全链路源码重渲染验真并内置 7 项反作弊门禁：
+只要安装本 Skill，即可零 API Key、零额外依赖地评测任意 AI 模型或 Coding Agent（Claude、Gemini、GPT、DeepSeek、Qwen 或本地模型）在 6 项真实游戏美术交付物上的表现，全链路源码重渲染验真并内置 7 项反作弊门禁（满分 `100` 分，`S/A/B/C/F` 评级）：
+
+**第一步：生成带随机种子的考题工作区**（若使用已安装的 Skill，将 `recipes/benchmark.py` 替换为 `<skill>/scripts/recipes/benchmark.py`）：
 
 ```sh
 python -B recipes/benchmark.py init --out-dir ./bench_run --seed 2026 --compact
-# 让你的 AI Agent 按 ./bench_run/TASKS.md 完成 6 项交付
-python -B recipes/benchmark.py score --dir ./bench_run --model "MyModel" --compact
 ```
 
-阅卷自动生成防篡改 `scorecard.json`（`0–100`、`S/A/B/C/F`）、1120×680 可视化拼图 `contact-sheet.png` 与盲测评审表 `visual-rubric.md`。完整考题、反作弊清单与多模型 `compare` 排行榜见 [DPA-Bench 使用指南](docs/benchmark.zh-CN.md)。
+**第二步：把下面这句话直接发给被测 AI Agent：**
+
+> 请使用 `deterministic-pixel-art` 完成 `./bench_run/TASKS.md` 中的全部 6 项像素画交付物，并将所有产出保存到 `./bench_run/submissions/` 下，不要修改 `fixtures/` 或 `manifest.json`。
+
+**第三步：自动阅卷、盲审与多模型横向排行：**
+
+```sh
+# 阅卷 -> 生成防篡改 scorecard.json、1120x680 实机拼图 contact-sheet.png 与盲审表 visual-rubric.md
+python -B recipes/benchmark.py score --dir ./bench_run --model "MyModel" --compact
+
+# 对比多个模型的成绩单，输出统一 Markdown/JSON 排行榜
+python -B recipes/benchmark.py compare --scorecards ./bench_a/scorecard.json ./bench_b/scorecard.json --out ./leaderboard.md --compact
+
+# 一键自检评测器本身（跑通金标参考答案 + 7 项对抗作弊拦截测试）
+python -B recipes/benchmark.py self-test --out-dir ./bench_selftest --compact
+```
+
+如果你在对话里直接问 AI “这个 Skill 怎么用”或“基准测试怎么跑”，Skill 会按需动态读取 [references/benchmark.md](skill/deterministic-pixel-art/references/benchmark.md) 并给出准确命令，平时画图零额外上下文开销。完整考题权重与反作弊明细见 [DPA-Bench 使用指南](docs/benchmark.zh-CN.md)。
 
 <details>
 <summary><b>源码结构与开发检查</b></summary>

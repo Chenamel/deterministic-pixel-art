@@ -20,6 +20,7 @@ from pixelart.toolkit import parse_patch_dsl_for_grid
 DOC_FILES = (
     ROOT / 'skill-content/SKILL.md',
     ROOT / 'skill-content/references/advanced-recipes.md',
+    ROOT / 'skill-content/references/benchmark.md',
     ROOT / 'README.md',
     ROOT / 'README.zh-CN.md',
     ROOT / 'docs/usage.md',

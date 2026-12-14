@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.2 (2026-12-14)
+
+- **DPA-Bench v1.0.0 (`recipes/benchmark.py`):** Ships the first standardized, zero-API-key deliverable benchmark for evaluating any AI model or coding agent across 6 real-world pixel-art tasks (`100` points, Grade `S/A/B/C/F`): zero-drift `--patch-dsl` scoped edit (`t1_patch`), 32×32 from-scratch game asset (`t2_sprite`), 16-tile Dual-Grid autotile atlas (`t3_autotile`), 4-frame 32×32 animation + binary `.aseprite` (`t4_anim`), corrupted 32×32 sprite repair (`t5_repair`), and tangent-space normal map + relighting (`t6_normal`). Includes independent source-to-PNG re-rendering, 7 adversarial anti-cheat probes (including pixel-for-pixel `.aseprite` decode and Dual-Grid occupancy monotonicity), tamper-evident `scorecard.json`, 1120×680 `contact-sheet.png`, blinded `visual-rubric.md`, multi-model `compare` leaderboards, and `self-test`.
+- **Smart on-demand benchmark injection:** Keeps `SKILL.md` lean at cold start while advertising DPA-Bench in its description and routing table so agents automatically mention DPA-Bench when asked how to use the Skill and load `references/benchmark.md` on demand when asked how to run the benchmark (covered by `tests/test_doc_cli_contract.py`).
+- **Homepage & ecosystem sync:** Updated `README.md` / `README.zh-CN.md` with the 3-step benchmark quick-start and copy-paste agent prompt, bumped the DSH plugin bundle to `0.3.2` (Skill `v1.6.2`), and bumped the SkillHub installer to `1.6.2`.
+- See [docs/releases/v1.6.2.md](docs/releases/v1.6.2.md) ([简体中文](docs/releases/v1.6.2.zh-CN.md)) for release checksums and package status.
+
 ## 1.6.1 (2026-12-13)
 
 - **Documentation & CLI contract alignment:** Fixed `--patch-dsl` examples across `SKILL.md`, `README*.md`, and `docs/usage*.md` to use the real semicolon-separated `op:args=value` syntax (`pal:`, `px:`, `rect:`, `row:`, `sub:`, `swap:`), removed nonexistent `--compact` flags from `INSTALL.md` (`asset_toolkit.py deliver`) and `docs/usage*.md` (`replace-cell`, `verify`), added required `--grid-inline` to `explore.py --preset` examples, and clarified `"rle": true` and 2D `*N` repeats for `RLE-Grid`.

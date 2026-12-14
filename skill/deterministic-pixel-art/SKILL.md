@@ -1,7 +1,7 @@
 ---
 name: deterministic-pixel-art
 license: MIT
-description: Create or edit deterministic pixel-art PNG sprites, icons, tiles, UI components and named atlases from editable JSON/PDL specs, integer draw commands or Python masks. Includes atomic scoped patching, boundary verification, text/visual QA, lossless PNG import and optional Minecraft styling. Use vector tools for SVG systems and image generation for photorealistic art.
+description: Create or edit deterministic pixel-art PNG sprites, icons, tiles, UI components and named atlases from editable JSON/PDL specs, integer draw commands or Python masks. Includes atomic scoped patching, boundary verification, text/visual QA, lossless PNG import, optional Minecraft styling, and a built-in reproducible AI agent benchmark (DPA-Bench). Use vector tools for SVG systems and image generation for photorealistic art.
 ---
 
 # Deterministic Pixel Art
@@ -46,7 +46,8 @@ python -B deterministic-pixel-art/scripts/recipes/asset_toolkit.py deliver --mod
 | --- | --- |
 | JSON v1 (`grid`/`draw`/`atlas`), `".": null`, `Canvas` Python API | [formats.md](references/formats.md) |
 | Unified `asset_toolkit.py` (`grid`, `png-native`, `state-set`, `patch-draw`, `rebuild`) | [toolkit.md](references/toolkit.md) |
-| 11 advanced `recipes/` (`scene_ir`, `pixel_repair`, `explore`, `autotile`, `sdf_organic`, `normal_map`, `anim_rig`, `iso_scene`, `oklab_palette`, `export_aseprite`, `studio`) | [advanced-recipes.md](references/advanced-recipes.md) |
+| 12 advanced `recipes/` (`scene_ir`, `pixel_repair`, `explore`, `autotile`, `sdf_organic`, `normal_map`, `anim_rig`, `iso_scene`, `oklab_palette`, `export_aseprite`, `studio`, `benchmark`) | [advanced-recipes.md](references/advanced-recipes.md) |
+| **DPA-Bench** (load **only** when user asks how to use the skill's benchmark, evaluate AI models, or asks for a full usage overview) | [benchmark.md](references/benchmark.md) |
 | Classic recipes (`icons`, `buttons`, `courier128`, `scene256`, `tile_preview`, `tile_scene`, `review_atlas`, `animation_export`) | [recipes.md](references/recipes.md) |
 | Named PNG `import`, `replace-cell`, `recolor`, `verify`, `assemble`, portable output | [workflows.md](references/workflows.md) |
 | Visual `review` sheets, baseline diffs, intentional specks, contrast & conflict checks | [review.md](references/review.md) |

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deterministic-pixel-art"
+version = "1.6.3"
+description = "Free, zero-Aseprite pixel art & zero-drift editing for AI agents (MCP + Skill): sprites, autotiles, animations, editable .aseprite & Godot .tres."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = ["Pillow>=10.4,<13"]
+
+[project.urls]
+Homepage = "https://github.com/Chenamel/deterministic-pixel-art"
+Repository = "https://github.com/Chenamel/deterministic-pixel-art"
+Issues = "https://github.com/Chenamel/deterministic-pixel-art/issues"
+
+[project.scripts]
+deterministic-pixel-art = "pixelart.cli:main"
+dpa-mcp = "pixelart.mcp_server:main"
+
+[tool.setuptools]
+package-dir = {"" = "src", "dpa_recipes" = "recipes"}
+packages = ["pixelart", "dpa_recipes"]

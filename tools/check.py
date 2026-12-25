@@ -10,6 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRECTORIES = {
+    '.claude-plugin',
     '.github',
     'assets',
     'baselines',
@@ -30,6 +31,7 @@ SOURCE_DIRECTORIES = {
 SOURCE_FILES = {
     '.gitattributes',
     '.gitignore',
+    '.mcp.json',
     '.ruff.toml',
     'CHANGELOG.md',
     'CONTRIBUTING.md',
@@ -38,6 +40,7 @@ SOURCE_FILES = {
     'README.md',
     'README.zh-CN.md',
     'WORK_STATE.md',
+    'pyproject.toml',
     'requirements-dev.txt',
     'requirements.txt',
 }

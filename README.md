@@ -14,9 +14,9 @@
   <img alt="Deterministic Pixel Art — editable pixels, exact changes" src="docs/images/brand/header-en-light.png" width="1152">
 </picture>
 
-**Let AI agents draw crisp, hard-edged pixel art—and edit only the exact pixels you asked to change.**
+**Free, zero-Aseprite pixel art & zero-drift editing for AI agents (MCP + Skill).**
 
-Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal animations, and `.aseprite` files with editable sources, native-size PNGs, and nearest-neighbor previews. Python 3.10+ stdlib and Pillow only—zero extra runtime dependencies.
+Stop AI image generators from melting your sprites on every tweak. Draw crisp, hard-edged game icons, sprites, autotiles, animations, and UI—edit **only** the exact pixels you ask to change, and export directly to editable `.aseprite` files and Godot `.tres` / Tiled `.tsx` assets. Runs on Python 3.10+ stdlib and Pillow only—no paid Aseprite required.
 
 | Core Engine | Agent Cold Start | CLI Token Output | Verification |
 | :--- | :--- | :--- | :--- |
@@ -46,9 +46,32 @@ Create game icons, sprites, inventory UI, autotiles, normal maps, skeletal anima
 
 ## Quick Install
 
+### 1-Command MCP Server (Claude Code, Cursor, Codex, Windsurf)
+
+Zero clone, zero paid Aseprite—run directly via `uvx` with 4 focused tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`, `inspect_pixel_art`):
+
+```json
+{
+  "mcpServers": {
+    "deterministic-pixel-art": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Chenamel/deterministic-pixel-art.git", "dpa-mcp"]
+    }
+  }
+}
+```
+
+**Claude Code Plugin:**
+
+```sh
+/plugin marketplace add Chenamel/deterministic-pixel-art
+/plugin install deterministic-pixel-art@deterministic-pixel-art
+```
+
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
-| **AI Coding Agents** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
+| **MCP Server (`uvx`)** | Claude Code, Cursor, Codex, Windsurf | Add the `.mcp.json` snippet above (4 lightweight tools, `--compact` token output) |
+| **AI Coding Agents (Skill)** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
 | **DSH Plugin (`0.3.3`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.3` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
 | **SkillHub (`1.6.3`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
 | **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.3.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |

@@ -62,12 +62,13 @@
 /plugin install deterministic-pixel-art@deterministic-pixel-art
 ```
 
-**怎么使用（本工具没有独立控制界面，装好后直接和 AI 对话即可）：**
-- “帮我画一个 32×32 的黄铜提灯图标，透明背景，同时导出 PNG 和可分图层编辑的 `.aseprite` 文件。”
-- “只把刚才图集里的提灯玻璃改成琥珀色，其余五件道具保持原样。”
-- “生成一套 16×16 的草地 Blob-47 自动瓦片，把 Godot `.tres` 导出到 `assets/tiles/`。”
-
-AI 会在后台自动调用 `render_pixel_art`、`patch_pixel_art` 或 `export_aseprite` 并把成品写进本地目录。拿到文件后，`.png` / `.tres` 可以直接拖进游戏引擎，导出的 `.aseprite` 也可以随时用 Aseprite 打开继续手绘精修。
+> [!TIP]
+> **怎么使用** — 本工具没有独立绘图软件界面，装好后直接和 AI 对话即可：
+> - “帮我画一个 32×32 的黄铜提灯图标，透明背景，同时导出 PNG 和可分图层编辑的 `.aseprite` 文件。”
+> - “只把刚才图集里的提灯玻璃改成琥珀色，其余五件道具保持原样。”
+> - “生成一套 16×16 的草地 Blob-47 自动瓦片，把 Godot `.tres` 导出到 `assets/tiles/`。”
+>
+> AI 会在后台自动调用 `render_pixel_art`、`patch_pixel_art` 或 `export_aseprite` 并把成品写进本地目录。拿到文件后，`.png` / `.tres` 可以直接拖进游戏引擎，导出的 `.aseprite` 也可以随时用 Aseprite 打开继续手绘精修。
 
 <details>
 <summary><b>全部安装渠道（通用 AI Skill 提示词、DSH 插件、SkillHub、本地 CLI / ZIP）</b></summary>

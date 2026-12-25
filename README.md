@@ -62,12 +62,13 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
 /plugin install deterministic-pixel-art@deterministic-pixel-art
 ```
 
-**How you use it (just chat — there is no separate GUI):**
-- *"Draw a 32×32 brass lantern icon on a transparent background, and export both a PNG and an editable `.aseprite` file."*
-- *"Recolor only the lantern glass in this sprite sheet to amber, and leave the other five items untouched."*
-- *"Build a 16×16 grass Blob-47 autotile sheet and export Godot `.tres` metadata into `assets/tiles/`."*
-
-Your agent invokes `render_pixel_art`, `patch_pixel_art`, or `export_aseprite` automatically and saves the resulting files to disk. You can drop the `.png` / `.tres` straight into your engine or open the generated `.aseprite` file in Aseprite if you want to polish it by hand later.
+> [!TIP]
+> **How you use it** — there is no separate GUI; just chat with your AI agent once installed:
+> - *"Draw a 32×32 brass lantern icon on a transparent background, and export both a PNG and an editable `.aseprite` file."*
+> - *"Recolor only the lantern glass in this sprite sheet to amber, and leave the other five items untouched."*
+> - *"Build a 16×16 grass Blob-47 autotile sheet and export Godot `.tres` metadata into `assets/tiles/`."*
+>
+> Your agent invokes `render_pixel_art`, `patch_pixel_art`, or `export_aseprite` automatically and saves the resulting files to disk. Drop the `.png` / `.tres` straight into your engine, or open the `.aseprite` file in Aseprite if you want to polish it by hand later.
 
 <details>
 <summary><b>All install channels (AI Skill prompt, DSH Plugin, SkillHub, CLI / ZIP)</b></summary>

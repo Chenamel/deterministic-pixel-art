@@ -4,6 +4,8 @@ Use this guide when asked to install `deterministic-pixel-art`. You need termina
 
 **What `v1.6.3` gives you:** crisp hard-edged pixel art, icons, multi-state UI, zero-drift scoped PNG/grid edits (`patch-grid`, `patch-draw`, `--patch-dsl`), token-compact CLI output (`--compact`, `RLE-Grid`), self-healing error hints (`copy_fix`), and 11 zero-dependency game-asset pipelines (`.aseprite`, OKLCH, Blob-47 autotiles, SDF sprites, normal maps, skeletal animation rigs, 2:1 isometric scenes, declarative `.pdl` IR, batch explorer, and local preview studio).
 
+- **Using MCP (`uvx`, Claude Code / Cursor / Codex / Windsurf)?** Add `.mcp.json` with `"command": "uvx"`, `"args": ["--from", "git+https://github.com/Chenamel/deterministic-pixel-art.git", "dpa-mcp"]` for the 4 core tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`, `inspect_pixel_art`).
+- **Using Claude Code Plugin (MCP + full Skill)?** Run `/plugin marketplace add Chenamel/deterministic-pixel-art` then `/plugin install deterministic-pixel-art@deterministic-pixel-art`.
 - **Using DSH (DeepSeek Harness)?** Install `dsh-skill-deterministic-pixel-art@0.3.3` directly via the [DSH quick-start](integrations/dsh/README.md) instead of manual unpacking.
 - **Using SkillHub?** Install `deterministic-pixel-art` (`1.6.3`, verified against GitHub Release SHA-256).
 

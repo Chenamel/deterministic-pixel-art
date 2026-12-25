@@ -55,6 +55,8 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
 }
 ```
 
+<sub><b>Scope:</b> MCP covers the 4 core tools (`render`, `patch-grid`, `.aseprite` export, `inspect`). For Godot `.tres` autotiles, PNG-native edits, and the other 10 recipes, install the Claude Code Plugin below or the Skill / CLI.</sub>
+
 ### Claude Code Plugin
 
 ```sh
@@ -64,18 +66,18 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
 
 > [!TIP]
 > **How you use it** — there is no separate GUI; just chat with your AI agent once installed:
-> - *"Draw a 32×32 brass lantern icon on a transparent background, and export both a PNG and an editable `.aseprite` file."*
-> - *"Recolor only the lantern glass in this sprite sheet to amber, and leave the other five items untouched."*
-> - *"Build a 16×16 grass Blob-47 autotile sheet and export Godot `.tres` metadata into `assets/tiles/`."*
+> - *(MCP / Skill)* *"Draw a 32×32 brass lantern icon on a transparent background, and export both a PNG and an editable `.aseprite` file."*
+> - *(MCP / Skill)* *"In the generated sprite sheet spec, recolor only the lantern glass to amber and leave the other five items untouched."*
+> - *(Skill / CLI — included in Claude Code Plugin)* *"Build a 16×16 grass Blob-47 autotile sheet and export Godot `.tres` metadata into `assets/tiles/`."*
 >
-> Your agent invokes `render_pixel_art`, `patch_pixel_art`, or `export_aseprite` automatically and saves the resulting files to disk. Drop the `.png` / `.tres` straight into your engine, or open the `.aseprite` file in Aseprite if you want to polish it by hand later.
+> Your agent runs the matching MCP tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`) or Skill recipes automatically and writes files straight to disk. Drop `.png` / `.tres` into your engine, or open `.aseprite` in Aseprite to polish by hand later.
 
 <details>
 <summary><b>All install channels (AI Skill prompt, DSH Plugin, SkillHub, CLI / ZIP)</b></summary>
 
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
-| **MCP Server (`uvx`)** | Claude Code, Cursor, Codex, Windsurf | Add the `.mcp.json` snippet above (4 lightweight tools, `--compact` token output) |
+| **MCP Server (`uvx`)** | Claude Code, Cursor, Codex, Windsurf | Add the `.mcp.json` snippet above (4 lightweight tools, compact JSON output enabled automatically) |
 | **AI Coding Agents (Skill)** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
 | **DSH Plugin (`0.3.3`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.3` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
 | **SkillHub (`1.6.3`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |

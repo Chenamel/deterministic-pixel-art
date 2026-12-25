@@ -837,6 +837,7 @@ def generate_example_bundle(
     mode: str = "blob47",
     theme: str = "grass",
     tile_size: int = 16,
+    res_prefix: str = "res://",
 ) -> dict[str, bytes | str | dict]:
     """Generate a complete self-contained tileset bundle (PNG + layout + .tres + .tsx)."""
     if mode == "dual_grid":
@@ -849,11 +850,12 @@ def generate_example_bundle(
         raise ValueError(f"Unsupported mode '{mode}'; expected 'dual_grid' or 'blob47'")
 
     atlas_name = f"{theme}_{mode}_atlas.png"
+    normalized_prefix = res_prefix if res_prefix.endswith("/") else f"{res_prefix}/"
     color_hex = "#59b859" if theme == "grass" else "#7d8496"
     color_rgba = (0.35, 0.72, 0.35, 1.0) if theme == "grass" else (0.49, 0.52, 0.59, 1.0)
     tres = export_godot_tileset_tres(
         layout,
-        texture_res_path=f"res://{atlas_name}",
+        texture_res_path=f"{normalized_prefix}{atlas_name}",
         terrain_name=theme.capitalize(),
         terrain_color=color_rgba,
     )
@@ -881,11 +883,19 @@ def main(argv: list[str] | None = None) -> int:
     cli.add_argument("--theme", choices=("grass", "stone"), default="grass")
     cli.add_argument("--tile-size", type=int, default=16)
     cli.add_argument("--out-dir", type=Path, required=True)
+    cli.add_argument(
+        "--res-prefix",
+        default="res://",
+        help="Godot resource path prefix for the atlas PNG in the .tres file (e.g. res://assets/tiles/).",
+    )
     cli.add_argument("--compact", action="store_true", help="Emit compact single-line JSON output.")
     args = cli.parse_args(argv)
 
     bundle = generate_example_bundle(
-        mode=args.mode, theme=args.theme, tile_size=args.tile_size
+        mode=args.mode,
+        theme=args.theme,
+        tile_size=args.tile_size,
+        res_prefix=args.res_prefix,
     )
     args.out_dir.mkdir(parents=True, exist_ok=True)
     written = []

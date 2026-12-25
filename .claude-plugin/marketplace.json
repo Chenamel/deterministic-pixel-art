@@ -1,5 +1,6 @@
 {
   "name": "deterministic-pixel-art",
+  "description": "Official plugin marketplace for Deterministic Pixel Art (MCP server + AI Skill for sprites, autotiles, animations, editable .aseprite & Godot .tres).",
   "owner": {
     "name": "Chenamel",
     "url": "https://github.com/Chenamel"

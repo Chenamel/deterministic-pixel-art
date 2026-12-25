@@ -55,6 +55,8 @@
 }
 ```
 
+<sub><b>能力范围：</b>MCP 覆盖 4 个高频核心工具（渲染、JSON 局部补丁、`.aseprite` 导出、图像检查）；Godot `.tres` 自动瓦片、纯 PNG 局部改色及其他 10 套游戏资产配方需安装下方 Claude Code 插件或 Skill / CLI。</sub>
+
 ### Claude Code 插件安装
 
 ```sh
@@ -64,18 +66,18 @@
 
 > [!TIP]
 > **怎么使用** — 本工具没有独立绘图软件界面，装好后直接和 AI 对话即可：
-> - “帮我画一个 32×32 的黄铜提灯图标，透明背景，同时导出 PNG 和可分图层编辑的 `.aseprite` 文件。”
-> - “只把刚才图集里的提灯玻璃改成琥珀色，其余五件道具保持原样。”
-> - “生成一套 16×16 的草地 Blob-47 自动瓦片，把 Godot `.tres` 导出到 `assets/tiles/`。”
+> - *(MCP / Skill)* “帮我画一个 32×32 的黄铜提灯图标，透明背景，同时导出 PNG 和可分图层编辑的 `.aseprite` 文件。”
+> - *(MCP / Skill)* “在刚才生成的图集 spec 里，只把提灯玻璃改成琥珀色，其余五件道具保持原样。”
+> - *(Skill / CLI — Claude Code 插件已内置)* “生成一套 16×16 的草地 Blob-47 自动瓦片，把 Godot `.tres` 导出到 `assets/tiles/`。”
 >
-> AI 会在后台自动调用 `render_pixel_art`、`patch_pixel_art` 或 `export_aseprite` 并把成品写进本地目录。拿到文件后，`.png` / `.tres` 可以直接拖进游戏引擎，导出的 `.aseprite` 也可以随时用 Aseprite 打开继续手绘精修。
+> AI 会在后台自动调用对应的 MCP 工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`）或 Skill 配方脚本并把成品写进本地目录。拿到文件后，`.png` / `.tres` 可直接拖进游戏引擎，导出的 `.aseprite` 也可随时用 Aseprite 打开继续手绘精修。
 
 <details>
 <summary><b>全部安装渠道（通用 AI Skill 提示词、DSH 插件、SkillHub、本地 CLI / ZIP）</b></summary>
 
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
-| **MCP Server（`uvx`）** | Claude Code、Cursor、Codex、Windsurf | 复制上方 JSON 配置即用（仅 4 个高频工具，默认 `--compact` 省 token） |
+| **MCP Server（`uvx`）** | Claude Code、Cursor、Codex、Windsurf | 复制上方 JSON 配置即用（仅 4 个高频工具，默认启用精简 JSON 输出） |
 | **通用 AI 编程助手（Skill）** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
 | **DSH 插件（`0.3.3`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.3`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
 | **SkillHub（`1.6.3`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |

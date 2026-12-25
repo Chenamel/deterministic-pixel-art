@@ -8,6 +8,8 @@ description: Create or edit deterministic pixel-art PNG sprites, icons, tiles, U
 
 Exact-grid PNGs at native logical resolution with nearest-neighbor previews. Resolve `scripts/` relative to this skill; run all Python commands with `python -B` (Python 3.10+, Pillow >=10.4,<13; see `requirements.txt`).
 
+**MCP vs CLI:** If the `deterministic-pixel-art` MCP server is connected, prefer its 4 native tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`, `inspect_pixel_art`) for core JSON rendering, scoped `grid` patching, `.aseprite` export, and PNG inspection; use the `scripts/` CLI below for PNG-native edits, `asset_toolkit.py deliver`, and advanced recipes (`autotile`, `scene_ir`, `sdf_organic`, `normal_map`, `anim_rig`, etc.).
+
 ## Railroad Entry (Choose 1)
 
 1. **New pixel asset** (`kind: grid` / `draw` JSON, or `.pdl` via `scene_ir.py` — single-shot render + inline contract check):

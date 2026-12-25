@@ -1,4 +1,4 @@
-"""Zero-dependency stdio MCP server for Deterministic Pixel Art.
+"""Zero-MCP-SDK-dependency stdio MCP server for Deterministic Pixel Art (Python 3.10+ & Pillow).
 
 Exposes four focused tools over newline-delimited JSON-RPC 2.0:
   - render_pixel_art: Render a JSON v1 grid/draw/atlas spec to PNG (+ optional preview).
@@ -112,8 +112,8 @@ TOOLS: list[dict[str, Any]] = [
                 'patch_dsl': {
                     'type': 'string',
                     'description': (
-                        'Semicolon-separated DSL edits: pal:SYM=HEX, px:x,y=SYM, '
-                        'rect:x,y,w,h=SYM, sub:x,y=row0/row1, swap:OLD=NEW.'
+                        'Semicolon-separated DSL edits: pal:SYM=RRGGBB|null, px:x,y=SYM, '
+                        'rect:x,y,w,h=SYM, row:y[@hash4]=str, sub:x,y=row0/row1, swap:OLD=NEW.'
                     ),
                 },
                 'allow_region': {
@@ -160,7 +160,8 @@ TOOLS: list[dict[str, Any]] = [
         'description': (
             'Export a DPA JSON v1 spec, PNG, or png-animation JSON directly to a native '
             'editable .aseprite binary file (layers, cels, palette, tags) with zero '
-            'paid Aseprite dependency.'
+            'paid Aseprite dependency. Provide exactly one of spec_path, png_path, or '
+            'animation_path.'
         ),
         'inputSchema': {
             'type': 'object',

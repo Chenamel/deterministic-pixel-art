@@ -14,9 +14,9 @@
   <img alt="Deterministic Pixel Art — 面向 AI 的像素绘图与精确编辑" src="docs/images/brand/header-zh-CN-light.png" width="1152">
 </picture>
 
-**让 AI 稳定画出硬边像素图、图标与 UI，并且只改你让改的那一块。**
+**免费、无需付费 Aseprite 的 AI 像素画与零偏移局改工具（MCP + Skill）。**
 
-支持生成游戏道具、角色精灵、物品栏 UI、自动瓦片、法线贴图、骨骼动画与 `.aseprite` 工程文件，同步交付可编辑源文件、原尺寸 PNG 与最近邻放大预览。仅依赖 Python 3.10+ 标准库与 Pillow，无其他运行时依赖。
+告别 AI 生图“改一处、崩全图”与只能拿到死 PNG 的痛点：精准绘制硬边游戏道具、角色精灵、自动瓦片、骨骼动画与 UI，**只改你指定的像素区域**，并直接导出可继续编辑的原生 `.aseprite` 工程与 Godot `.tres` / Tiled `.tsx` 资源。仅依赖 Python 3.10+ 标准库与 Pillow，无其他运行时依赖。
 
 | 核心引擎速度 | Agent 冷启动成本 | CLI 输出体积 | 确定性验证 |
 | :--- | :--- | :--- | :--- |
@@ -46,9 +46,32 @@
 
 ## 快速安装
 
+### 一行命令接入 MCP Server（Claude Code / Cursor / Codex / Windsurf）
+
+无需手动 clone、无需付费 Aseprite，通过 `uvx` 直接拉起 4 个轻量核心工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`、`inspect_pixel_art`）：
+
+```json
+{
+  "mcpServers": {
+    "deterministic-pixel-art": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Chenamel/deterministic-pixel-art.git", "dpa-mcp"]
+    }
+  }
+}
+```
+
+**Claude Code 插件安装：**
+
+```sh
+/plugin marketplace add Chenamel/deterministic-pixel-art
+/plugin install deterministic-pixel-art@deterministic-pixel-art
+```
+
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
-| **通用 AI 编程助手** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
+| **MCP Server（`uvx`）** | Claude Code、Cursor、Codex、Windsurf | 复制上方 JSON 配置即用（仅 4 个高频工具，默认 `--compact` 省 token） |
+| **通用 AI 编程助手（Skill）** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
 | **DSH 插件（`0.3.3`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.3`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
 | **SkillHub（`1.6.3`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
 | **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.3.zip` |

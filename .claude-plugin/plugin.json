@@ -1,0 +1,22 @@
+{
+  "name": "deterministic-pixel-art",
+  "version": "1.6.3",
+  "description": "Free, zero-Aseprite pixel art & zero-drift editing for AI agents (MCP + Skill): sprites, autotiles, animations, editable .aseprite & Godot .tres.",
+  "author": {
+    "name": "Chenamel",
+    "url": "https://github.com/Chenamel"
+  },
+  "repository": "https://github.com/Chenamel/deterministic-pixel-art",
+  "license": "MIT",
+  "keywords": [
+    "pixel-art",
+    "aseprite",
+    "godot",
+    "sprites",
+    "mcp",
+    "gamedev"
+  ],
+  "skills": [
+    "./skill/deterministic-pixel-art"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "deterministic-pixel-art",
+  "owner": {
+    "name": "Chenamel",
+    "url": "https://github.com/Chenamel"
+  },
+  "plugins": [
+    {
+      "name": "deterministic-pixel-art",
+      "source": "./",
+      "description": "Free, zero-Aseprite pixel art & zero-drift editing for AI agents (MCP + Skill): sprites, autotiles, animations, editable .aseprite & Godot .tres.",
+      "license": "MIT"
+    }
+  ]
+}

@@ -1,54 +1,48 @@
-# Deterministic Pixel Art
-
-[English](README.md) · [版本下载](https://github.com/Chenamel/deterministic-pixel-art/releases) · [AI 安装指南](INSTALL.md) · [DSH 插件](integrations/dsh/README.zh-CN.md) · [更新日志](CHANGELOG.md) · [MIT](LICENSE)
-
-[![最新版本](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
-[![main 分支检查](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
-[![npm DSH 插件](https://img.shields.io/npm/v/dsh-skill-deterministic-pixel-art?style=flat-square&label=DSH%20npm&color=cb3837)](https://www.npmjs.com/package/dsh-skill-deterministic-pixel-art)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](INSTALL.md)
-[![MIT 许可证](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
+<div align="center">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/brand/header-zh-CN-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/brand/header-zh-CN-light.png">
-  <img alt="Deterministic Pixel Art — 面向 AI 的像素绘图与精确编辑" src="docs/images/brand/header-zh-CN-light.png" width="1152">
+  <img alt="Deterministic Pixel Art — 面向 AI 的像素绘图与精确编辑" src="docs/images/brand/header-zh-CN-light.png" width="540">
 </picture>
 
-**免费、无需付费 Aseprite 的 AI 像素画与零偏移局改工具（MCP + Skill）。**
+<br>
 
-告别 AI 生图“改一处、崩全图”与只能拿到死 PNG 的痛点：精准绘制硬边游戏道具、角色精灵、自动瓦片、骨骼动画与 UI，**只改你指定的像素区域**，并直接导出可继续编辑的原生 `.aseprite` 工程与 Godot `.tres` / Tiled `.tsx` 资源。仅依赖 Python 3.10+ 标准库与 Pillow，无其他运行时依赖。
+**装进 Claude Code、Cursor 或 Codex，用对话让 AI 帮你画像素图、改细节，并直接导出 `.aseprite` 与 Godot `.tres`。**
+<br>
+<sub>没有独立绘图软件界面，也不需要本机安装 Aseprite —— 你只管在对话框提需求，AI 会自动调用 MCP / Skill 工具把 PNG、可编辑的 <code>.aseprite</code> 工程和引擎配置写进你的项目目录。</sub>
 
-| 核心引擎速度 | Agent 冷启动成本 | CLI 输出体积 | 确定性验证 |
-| :--- | :--- | :--- | :--- |
-| **提速 6×–19×** | **`SKILL.md` 省 65%** | **`--compact` 省 50%–71%** | **502 项单测 · 43 基线** |
-| `analyze_advisory` 19.4×、`inspect_image` 19.1× | `~3,734 → ~1,301` tokens | `RLE-Grid` 压缩 2.4×–6.1×、`.pdl` IR 19.2× | 二值 Alpha，范围外零像素偏移 |
+<br><br>
 
-## 实机效果
+[![最新版本](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release&labelColor=151C2C&color=38BDF8)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Chenamel/deterministic-pixel-art/test.yml?branch=main&style=flat-square&label=CI&labelColor=151C2C&color=22C55E)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
+[![MCP uvx](https://img.shields.io/badge/MCP-uvx_ready-F59E0B?style=flat-square&labelColor=151C2C)](#快速开始)
+[![DSH npm](https://img.shields.io/npm/v/dsh-skill-deterministic-pixel-art?style=flat-square&label=DSH&labelColor=151C2C&color=38BDF8)](https://www.npmjs.com/package/dsh-skill-deterministic-pixel-art)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38BDF8?style=flat-square&labelColor=151C2C)](INSTALL.md)
+[![MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=151C2C)](LICENSE)
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <img alt="原创旅行用品：六件32px物品组合成192x160完整物品栏" src="demos/travel-kit/assets/overview.png" width="100%">
-      <br>
-      <sub><b>成套图集与物品栏 UI</b> — 六件 32×32 原创道具组合成 192×160 界面，附带可编辑源文件（<a href="demos/travel-kit/README.md">示例说明</a> · <a href="demos/travel-kit/assets/ui.png">1× 原图</a> · <a href="demos/travel-kit/assets/after.json">JSON 源文件</a>）。</sub>
-    </td>
-    <td width="50%" valign="top">
-      <img alt="旅行用品图集修改前后，只替换提灯玻璃配色，并显示准确变更像素蒙版" src="demos/travel-kit/assets/scoped-edit.png" width="100%">
-      <br>
-      <sub><b>零偏移局部修改</b> — 仅改动提灯玻璃内的 <b>106 个像素</b>，外框、图集坐标与另外五件道具字节级不变（<a href="demos/travel-kit/README.md#replace-one-named-item">单格替换步骤</a> · <a href="docs/usage.zh-CN.md#修改网格的一种颜色">小网格换色</a>）。</sub>
-    </td>
-  </tr>
-</table>
+<br>
 
-![v1.6.0 游戏资产配方实机输出：2:1 等距场景、Blob-47 自动瓦片、定点 SDF 有机物精灵、切线空间法线贴图与 OKLCH 色阶、RotSprite 骨骼动画帧](docs/images/v16-recipes-showcase.png)
+[English](README.md) &nbsp;·&nbsp; [快速开始](#快速开始) &nbsp;·&nbsp; [实机画廊](#实机画廊) &nbsp;·&nbsp; [配方管线](#游戏资产配方管线) &nbsp;·&nbsp; [AI 安装指南](INSTALL.md) &nbsp;·&nbsp; [版本下载](https://github.com/Chenamel/deterministic-pixel-art/releases) &nbsp;·&nbsp; [更新日志](CHANGELOG.md)
 
-<sub>以上均由 `recipes/` 零外部依赖脚本直接渲染：2:1 等距场景（`iso_scene.py`）、Blob-47 自动瓦片（`autotile.py`）、定点 SDF 精灵（`sdf_organic.py`）、EDT+Sobel 法线贴图与 Bayer 重打光（`normal_map.py` + `oklab_palette.py`），以及 RotSprite 骨骼拖影动画（`anim_rig.py`）。</sub>
+<br>
 
-## 快速安装
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dpa-demo-zh-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/dpa-demo-zh-light.gif">
+  <img alt="15 秒实机演示：通过对话让 AI 在六件道具图集中仅把提灯玻璃换色为琥珀色，其余道具保持原样" src="docs/images/dpa-demo-zh-light.gif" width="900">
+</picture>
+
+<br>
+<sub><b>全程由 AI 助手代劳</b> — 对话里说一句把提灯玻璃换成琥珀色，AI 自动调用工具只改这一处，其余五件道具与排版原封不动。</sub>
+
+</div>
+
+## 快速开始
 
 ### 一行命令接入 MCP Server（Claude Code / Cursor / Codex / Windsurf）
 
-无需手动 clone、无需付费 Aseprite，通过 `uvx` 直接拉起 4 个轻量核心工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`、`inspect_pixel_art`）：
+无需手动 clone、无需付费 Aseprite，通过 `uvx` 直接把 4 个轻量工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`、`inspect_pixel_art`）挂载给你的 AI 助手：
 
 ```json
 {
@@ -61,12 +55,22 @@
 }
 ```
 
-**Claude Code 插件安装：**
+### Claude Code 插件安装
 
 ```sh
 /plugin marketplace add Chenamel/deterministic-pixel-art
 /plugin install deterministic-pixel-art@deterministic-pixel-art
 ```
+
+**怎么使用（本工具没有独立控制界面，装好后直接和 AI 对话即可）：**
+- “帮我画一个 32×32 的黄铜提灯图标，透明背景，同时导出 PNG 和可分图层编辑的 `.aseprite` 文件。”
+- “只把刚才图集里的提灯玻璃改成琥珀色，其余五件道具保持原样。”
+- “生成一套 16×16 的草地 Blob-47 自动瓦片，把 Godot `.tres` 导出到 `assets/tiles/`。”
+
+AI 会在后台自动调用 `render_pixel_art`、`patch_pixel_art` 或 `export_aseprite` 并把成品写进本地目录。拿到文件后，`.png` / `.tres` 可以直接拖进游戏引擎，导出的 `.aseprite` 也可以随时用 Aseprite 打开继续手绘精修。
+
+<details>
+<summary><b>全部安装渠道（通用 AI Skill 提示词、DSH 插件、SkillHub、本地 CLI / ZIP）</b></summary>
 
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
@@ -80,47 +84,52 @@
 
 > 请读取 <https://github.com/Chenamel/deterministic-pixel-art/blob/main/INSTALL.md>，从最新稳定版安装 deterministic-pixel-art。先确认它支持我要做的任务，再生成一张示例 PNG 确认安装正常。
 
-装好后直接用自然语言提需求即可：
-- “帮我画一个 32×32 的黄铜指南针图标，透明背景，适配 `#172033` 深色背景，保留可编辑源文件。”
-- “生成一套 16×16 的草地 Blob-47 自动瓦片图集，并导出 Godot `.tres` 配置。”
-- “只把这张 PNG 里提灯玻璃改成琥珀色，外框和其余区域保持原样。”
-
-<details>
-<summary><b>通过命令行本地使用（Python 3.10+ 与 Pillow）</b></summary>
-
-需要 Python 3.10+ 和 Pillow `>=10.4,<13`（`requirements.txt` 固定 Pillow 12.3.0 便于稳定复现）。
+**本地命令行运行（用于脚本 / CI，Python 3.10+ 与 Pillow `>=10.4,<13`）：**
 
 ```sh
 git clone https://github.com/Chenamel/deterministic-pixel-art.git
 cd deterministic-pixel-art
 python -m venv .venv
-```
-
-PowerShell 激活：`.\.venv\Scripts\Activate.ps1`；macOS/Linux 激活：`source .venv/bin/activate`，安装依赖后试跑 16×16 宝石：
-
-```sh
 python -m pip install -r requirements.txt
 python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.png --preview output/gem-preview.png --compact
 ```
 
-运行后会在 `output/` 下生成 **16×16 原尺寸 PNG** 和 **128×128 最近邻放大预览图**。覆盖已有文件需要显式加上 `--force`。
-
 </details>
 
-## 核心工作流与 Agent 适配
+## 实机画廊
 
-- **原生整数网格与可编辑源文件**：每张 PNG 同步保留 JSON v1 规格（`grid` / `draw` / `atlas` / `RLE-Grid`），最近邻整数倍放大，无 AI 涂抹发糊。
-- **范围外零偏移的局部修改**：`patch-grid`、`patch-draw` 与 `png-native` 原子校验编辑边界；跨 Shell 免转义 `--patch-dsl`（`pal:SYM=HEX` / `px:x,y=SYM` / `rect:x,y,w,h=SYM` / `sub:x,y=r0/r1` / `swap:OLD=NEW`）规避 Windows PowerShell 引号破坏。
-- **自愈 CLI 与自动质检**：错误载荷自带单行 `copy_fix` 修复建议；`--compact` 缩减 50%–71% 输出体积；OKLab 明度回归守卫会在交付前拦住发灰、缺对比度的问题。
+<div align="center">
 
-| 你的需求 | 从这里开始 |
-| :--- | :--- |
-| 单件 / 多态 / 图集一站交付与打包 | `recipes/asset_toolkit.py`、[工具包说明](skill/deterministic-pixel-art/references/toolkit.md) |
-| 成套物品与多状态 UI 组件 | [旅行用品示例](demos/travel-kit/README.md)、[UI 指南](skill/deterministic-pixel-art/references/ui.md)、[浏览器 UI 演示](demos/pixel-ui/README.md) |
-| 对称图标与非对称精灵 | [对称宝石](examples/gem-16.json)、[32×32 飞船](examples/asymmetric-ship-32.json)、[像素画造型指南](skill/deterministic-pixel-art/references/pixel-art.md) |
-| 修改已有 PNG 或图集中的某一格 | [导入、单格替换与核验](docs/usage.zh-CN.md#修改命名图集的单格)、[更多命令示例](docs/usage.zh-CN.md) |
-| 大场景分块合作绘制 | [分块接缝约定](skill/deterministic-pixel-art/references/chunking.md)、[四块拼接场景](demos/chunk-scene/README.md) |
-| 自定义 Python 生成与 Minecraft 风格界面 | [JSON v1 与 Python API](skill/deterministic-pixel-art/references/formats.md)、[Minecraft 专项指南](skill/deterministic-pixel-art/references/minecraft.md) |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/v16-recipes-showcase.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/v16-recipes-showcase-light.png">
+  <img alt="v1.6.0 游戏资产配方实机输出：2:1 等距场景、Blob-47 自动瓦片、定点 SDF 有机物精灵、切线空间法线贴图与 OKLCH 色阶、RotSprite 骨骼动画帧" src="docs/images/v16-recipes-showcase-light.png" width="900">
+</picture>
+
+<sub><b>AI 可按需调用的游戏素材管线</b> — 2:1 等距场景（<code>iso_scene.py</code>）、Blob-47 地形自动瓦片 + Godot <code>.tres</code>（<code>autotile.py</code>）、有机 SDF 精灵（<code>sdf_organic.py</code>）、法线贴图与重打光（<code>normal_map.py</code> + <code>oklab_palette.py</code>），以及 RotSprite 骨骼动画（<code>anim_rig.py</code>）。</sub>
+
+<br><br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demos/travel-kit/assets/overview.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/travel-kit-overview-light.png">
+  <img alt="原创旅行用品：六件32px物品组合成192x160完整物品栏" src="docs/images/travel-kit-overview-light.png" width="900">
+</picture>
+
+<sub><b>成套道具与物品栏 UI</b> — 六件 32×32 道具拼出 192×160 界面，AI 同步保留 JSON 源文件，后续随时可按单件继续修改（<a href="demos/travel-kit/README.md">示例说明</a> · <a href="demos/travel-kit/assets/ui.png">1× 原图</a> · <a href="demos/travel-kit/assets/after.json">JSON 源文件</a>）。</sub>
+
+</div>
+
+## 你能得到什么
+
+| 本地渲染提速 | 省 Agent 上下文 | 输出更省 Token | 长期回归保障 |
+| :--- | :--- | :--- | :--- |
+| **提速 6×–19×** | **`SKILL.md` 省 65%** | **`--compact` 省 50%–71%** | **502 项单测 · 43 基线** |
+| `analyze_advisory` 19.4×、`inspect_image` 19.1× | `~3,734 → ~1,301` tokens | `RLE-Grid` 压缩 2.4×–6.1×、`.pdl` IR 19.2× | 干净硬边与稳定导出 |
+
+- **AI 直接写出可编辑的工程文件，不只是死 PNG**：AI 在输出 1× PNG 的同时保留 JSON 源文件，需要时调用 `export_aseprite` 即可在未安装 Aseprite 的环境下生成真 `.aseprite` 文件（含图层、帧、调色板与标签）。
+- **对话式反复修改不返工**：让 AI 换配色、改单个道具或微调界面局部时，不用担心整张图集跟着变形；跨平台 `--patch-dsl` 语法让 AI 在 Windows PowerShell 下也能稳定执行命令。
+- **专为 AI 工具调用循环优化**：报错自带单行 `copy_fix` 提示便于 AI 自动纠错；`--compact` 缩减 50%–71% 返回体积；交付前自动检查发灰和对比度不足。
 
 ## 游戏资产配方管线
 
@@ -140,21 +149,28 @@ python -B src/pixel_art.py render --spec examples/gem-16.json --out output/gem.p
 | `recipes/export_aseprite.py` | 纯 Python `.aseprite` 二进制导出（图层、Cel、色盘、标签）与往返校验 |
 | `recipes/studio.py` | 零构建本地预览工作台（`[DPA_PIN]` 标记反馈）与单文件离线 HTML 预览导出 |
 
-## 适用范围与验证边界
+<details>
+<summary><b>工作流索引、示例与验证边界</b></summary>
 
-- **专攻硬边像素画**：精确局部编辑仅支持静态、单帧、通道位深不超过 8 位的 PNG；建议随时保留生成的 JSON 源文件或初始原图以便二次修改。
+| 你的需求 | 从这里开始 |
+| :--- | :--- |
+| 单件 / 多态 / 图集一站交付与打包 | `recipes/asset_toolkit.py`、[工具包说明](skill/deterministic-pixel-art/references/toolkit.md) |
+| 成套物品与多状态 UI 组件 | [旅行用品示例](demos/travel-kit/README.md)、[UI 指南](skill/deterministic-pixel-art/references/ui.md)、[浏览器 UI 演示](demos/pixel-ui/README.md) |
+| 对称图标与非对称精灵 | [对称宝石](examples/gem-16.json)、[32×32 飞船](examples/asymmetric-ship-32.json)、[像素画造型指南](skill/deterministic-pixel-art/references/pixel-art.md) |
+| 修改已有 PNG 或图集中的某一格 | [导入、单格替换与核验](docs/usage.zh-CN.md#修改命名图集的单格)、[更多命令示例](docs/usage.zh-CN.md) |
+| 大场景分块合作绘制 | [分块接缝约定](skill/deterministic-pixel-art/references/chunking.md)、[四块拼接场景](demos/chunk-scene/README.md) |
+| 自定义 Python 生成与 Minecraft 风格界面 | [JSON v1 与 Python API](skill/deterministic-pixel-art/references/formats.md)、[Minecraft 专项指南](skill/deterministic-pixel-art/references/minecraft.md) |
+
+- **专攻硬边像素画**：直接编辑 PNG 仅支持静态、单帧、通道位深不超过 8 位的 PNG；建议保留生成的 JSON 源文件或初始原图以便 AI 后续二次修改。
 - **自动检查帮你防错，但别跳过缩回 1× 看图**：内置质检能自动拦截越界改动、断块、孤点与明度塌陷，但轮廓识别度和风格观感仍需在原尺寸和真实背景上亲眼确认。
 - **详细评测边界与支持环境**：完整基准、Python/Pillow 兼容矩阵与外部模型实测说明见 [验证结果与使用限制](docs/verification.zh-CN.md)。
-
-<details>
-<summary><b>源码结构与开发检查</b></summary>
 
 ```sh
 python -m pip install -r requirements-dev.txt
 python -B tools/check.py
 ```
 
-运行时源码位于 `src/`，配方位于 `recipes/`，Skill 文稿源文件位于 `skill-content/`，运行 `tools/package_skill.py` 会重新生成 `skill/` 目录下的独立 Skill 包。详情见 [贡献指南](CONTRIBUTING.md)、[源码与 Skill 路径映射](CONTRIBUTING.md#source-and-generated-skill) 与 [测试样本来源](docs/PROVENANCE.md)。
+运行时源码位于 `src/`，配方位于 `recipes/`，Skill 文稿源文件位于 `skill-content/`。详情见 [贡献指南](CONTRIBUTING.md)、[源码与 Skill 路径映射](CONTRIBUTING.md#source-and-generated-skill) 与 [测试样本来源](docs/PROVENANCE.md)。
 
 </details>
 

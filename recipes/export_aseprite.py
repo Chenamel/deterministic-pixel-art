@@ -238,6 +238,10 @@ def _encode_cel_chunk(
     if bbox is None:
         return None
     x0, y0, x1, y1 = bbox
+    if x0 > 0x7FFF or y0 > 0x7FFF:
+        raise PixelArtError(
+            f'cel origin {(x0, y0)} exceeds signed 16-bit Aseprite limit (32767)'
+        )
     cropped = rgba_img.crop(bbox)
     w, h = cropped.size
     compressed = zlib.compress(cropped.tobytes(), level=9)

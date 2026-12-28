@@ -355,15 +355,19 @@ def _handle_render(args: dict[str, Any]) -> dict[str, Any]:
             f'--out={out_path}',
             '--compact',
         ]
+        scale: int | None = None
+        if args.get('scale') is not None:
+            scale = _require_int(args['scale'], 'scale', minimum=1, maximum=MAX_PREVIEW_SCALE)
+        preview_bg: str | None = None
+        if args.get('preview_background') is not None:
+            preview_bg = _require_nonempty_str(args, 'preview_background')
         if args.get('preview') is not None:
             preview_path = _require_nonempty_str(args, 'preview')
             argv.append(f'--preview={preview_path}')
-            if args.get('scale') is not None:
-                scale = _require_int(args['scale'], 'scale', minimum=1, maximum=MAX_PREVIEW_SCALE)
+            if scale is not None:
                 argv.append(f'--scale={scale}')
-            if args.get('preview_background') is not None:
-                bg = _require_nonempty_str(args, 'preview_background')
-                argv.append(f'--preview-background={bg}')
+            if preview_bg is not None:
+                argv.append(f'--preview-background={preview_bg}')
         if args.get('max_colors') is not None:
             max_colors = _require_int(args['max_colors'], 'max_colors', minimum=1)
             argv.append(f'--max-colors={max_colors}')
@@ -401,15 +405,18 @@ def _handle_patch(args: dict[str, Any]) -> dict[str, Any]:
     ]
     if args.get('render_out') is not None:
         argv.append(f'--render-out={_require_nonempty_str(args, "render_out")}')
+    scale: int | None = None
+    if args.get('scale') is not None:
+        scale = _require_int(args['scale'], 'scale', minimum=1, maximum=MAX_PREVIEW_SCALE)
+    preview_bg: str | None = None
+    if args.get('preview_background') is not None:
+        preview_bg = _require_nonempty_str(args, 'preview_background')
     if args.get('preview') is not None:
         argv.append(f'--preview={_require_nonempty_str(args, "preview")}')
-        if args.get('scale') is not None:
-            scale = _require_int(args['scale'], 'scale', minimum=1, maximum=MAX_PREVIEW_SCALE)
+        if scale is not None:
             argv.append(f'--scale={scale}')
-        if args.get('preview_background') is not None:
-            argv.append(
-                f'--preview-background={_require_nonempty_str(args, "preview_background")}'
-            )
+        if preview_bg is not None:
+            argv.append(f'--preview-background={preview_bg}')
     if args.get('force') is True:
         argv.append('--force')
 

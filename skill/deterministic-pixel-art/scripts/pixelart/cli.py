@@ -784,6 +784,10 @@ def main(argv=None):
     assemble_cmd.add_argument('--scale', type=int, default=2)
     assemble_cmd.add_argument('--preview-background', default='checker')
     assemble_cmd.add_argument('--force', action='store_true')
+    commands.add_parser(
+        'mcp',
+        help='Start the zero-dependency stdio MCP server (same as dpa-mcp).',
+    )
     for writer in (
         draw,
         preview,
@@ -798,6 +802,10 @@ def main(argv=None):
     ):
         _add_output_options_light(writer)
     args = parser.parse_args(argv)
+    if args.command == 'mcp':
+        from .mcp_server import main as mcp_main
+
+        return mcp_main()
     try:
         from PIL import Image, UnidentifiedImageError
         from .compat import require_pillow

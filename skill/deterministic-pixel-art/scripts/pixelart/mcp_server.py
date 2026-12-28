@@ -1,14 +1,15 @@
 """Zero-MCP-SDK-dependency stdio MCP server for Deterministic Pixel Art (Python 3.10+ & Pillow).
 
 Exposes four focused tools over newline-delimited JSON-RPC 2.0:
-  - render_pixel_art: Render a JSON v1 grid/draw/atlas spec to PNG (+ optional preview).
-  - patch_pixel_art: Atomic zero-drift scoped edit on a grid JSON via --patch-dsl.
+  - render_pixel_art: Render a JSON v1 grid/draw/atlas spec to PNG (+ optional inline preview).
+  - patch_pixel_art: Atomic zero-drift scoped edit on a grid JSON via --patch-dsl (+ diff preview).
   - export_aseprite: Export a spec, PNG, or animation JSON to an editable .aseprite file.
   - inspect_pixel_art: Inspect a PNG (or cropped region) for size, palette, and QA facts.
 """
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -18,12 +19,21 @@ import sys
 import tempfile
 from typing import Any
 
+from PIL import Image, ImageChops
+
 from pixelart import __version__
 from pixelart.cli import main as cli_main
 
 SERVER_NAME = 'deterministic-pixel-art'
 SUPPORTED_PROTOCOLS = ('2025-03-26', '2024-11-05')
 MAX_PREVIEW_SCALE = 64
+MAX_INLINE_PREVIEW_BYTES = 48 * 1024
+MAX_INLINE_PREVIEW_DIM = 256
+SERVER_INSTRUCTIONS = (
+    'Pure-Python, zero-Aseprite deterministic pixel art server. '
+    'Prefer patch_pixel_art over full re-renders for scoped edits; '
+    'pass inline_preview="none" on batch calls to save image tokens.'
+)
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -91,8 +101,24 @@ TOOLS: list[dict[str, Any]] = [
                     'default': False,
                     'description': 'Allow overwriting existing output files.',
                 },
+                'inline_preview': {
+                    'type': 'string',
+                    'enum': ['none', 'compact'],
+                    'default': 'compact',
+                    'description': (
+                        'Inline MCP PNG preview mode: "compact" (default, auto-omitted if '
+                        '>48 KiB) or "none" (text JSON only).'
+                    ),
+                },
             },
             'required': ['out'],
+        },
+        'annotations': {
+            'title': 'Render Pixel Art',
+            'readOnlyHint': False,
+            'destructiveHint': False,
+            'idempotentHint': True,
+            'openWorldHint': False,
         },
     },
     {
@@ -151,8 +177,24 @@ TOOLS: list[dict[str, Any]] = [
                     'default': False,
                     'description': 'Allow overwriting existing output files.',
                 },
+                'inline_preview': {
+                    'type': 'string',
+                    'enum': ['none', 'diff', 'compact'],
+                    'default': 'diff',
+                    'description': (
+                        'Inline MCP PNG preview mode: "diff" (default, changed bounding box '
+                        'crop), "compact" (full sprite), or "none" (text JSON only).'
+                    ),
+                },
             },
             'required': ['spec_path', 'patch_dsl', 'allow_region', 'out'],
+        },
+        'annotations': {
+            'title': 'Patch Pixel Art',
+            'readOnlyHint': False,
+            'destructiveHint': False,
+            'idempotentHint': True,
+            'openWorldHint': False,
         },
     },
     {
@@ -201,6 +243,13 @@ TOOLS: list[dict[str, Any]] = [
             },
             'required': ['out'],
         },
+        'annotations': {
+            'title': 'Export Aseprite',
+            'readOnlyHint': False,
+            'destructiveHint': False,
+            'idempotentHint': True,
+            'openWorldHint': False,
+        },
     },
     {
         'name': 'inspect_pixel_art',
@@ -228,8 +277,24 @@ TOOLS: list[dict[str, Any]] = [
                     'default': False,
                     'description': 'Include an ASCII symbol grid (best for <= 24x24).',
                 },
+                'inline_preview': {
+                    'type': 'string',
+                    'enum': ['none', 'compact'],
+                    'default': 'none',
+                    'description': (
+                        'Optional inline MCP PNG preview: "none" (default) or "compact" '
+                        '(crops to region when provided; auto-omitted if >48 KiB).'
+                    ),
+                },
             },
             'required': ['image'],
+        },
+        'annotations': {
+            'title': 'Inspect Pixel Art',
+            'readOnlyHint': True,
+            'destructiveHint': False,
+            'idempotentHint': True,
+            'openWorldHint': False,
         },
     },
 ]
@@ -319,9 +384,94 @@ def _load_export_aseprite_module():
         ) from exc
 
 
-def _tool_result(text: str, *, is_error: bool = False) -> dict[str, Any]:
+def _require_enum(
+    args: dict[str, Any],
+    key: str,
+    allowed: tuple[str, ...],
+    default: str,
+) -> str:
+    val = args.get(key)
+    if val is None:
+        return default
+    if not isinstance(val, str) or val not in allowed:
+        raise ValueError(f'{key} must be one of {list(allowed)}')
+    return val
+
+
+def _encode_inline_png(
+    image: Image.Image,
+    *,
+    mode: str,
+    target_max_dim: int = MAX_INLINE_PREVIEW_DIM,
+    max_bytes: int = MAX_INLINE_PREVIEW_BYTES,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    rgba = image.convert('RGBA')
+    w, h = rgba.size
+    longest = max(w, h, 1)
+    scale = max(1, min(8, target_max_dim // longest))
+
+    def _to_png_bytes(img: Image.Image) -> bytes:
+        buf = io.BytesIO()
+        img.save(buf, format='PNG', optimize=True)
+        return buf.getvalue()
+
+    candidate = (
+        rgba.resize((w * scale, h * scale), Image.Resampling.NEAREST)
+        if scale > 1
+        else rgba
+    )
+    png_bytes = _to_png_bytes(candidate)
+    if len(png_bytes) > max_bytes and scale > 1:
+        scale = 1
+        png_bytes = _to_png_bytes(rgba)
+
+    if len(png_bytes) > max_bytes:
+        return None, {
+            'inline_preview_mode': mode,
+            'inline_preview_omitted': True,
+            'inline_preview_omitted_reason': 'size_limit',
+            'inline_preview_bytes': len(png_bytes),
+            'inline_preview_max_bytes': max_bytes,
+        }
+
+    return (
+        {
+            'type': 'image',
+            'data': base64.b64encode(png_bytes).decode('ascii'),
+            'mimeType': 'image/png',
+        },
+        {
+            'inline_preview_mode': mode,
+            'inline_preview_scale': scale,
+            'inline_preview_bytes': len(png_bytes),
+        },
+    )
+
+
+def _merge_payload_meta(payload: str, meta: dict[str, Any]) -> str:
+    if not meta:
+        return payload
+    try:
+        parsed = json.loads(payload)
+    except json.JSONDecodeError:
+        return payload
+    if not isinstance(parsed, dict):
+        return payload
+    parsed.update(meta)
+    return json.dumps(parsed, ensure_ascii=False, separators=(',', ':'))
+
+
+def _tool_result(
+    text: str,
+    *,
+    is_error: bool = False,
+    images: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    content: list[dict[str, Any]] = [{'type': 'text', 'text': text}]
+    if images:
+        content.extend(images)
     return {
-        'content': [{'type': 'text', 'text': text}],
+        'content': content,
         'isError': is_error,
     }
 
@@ -380,9 +530,19 @@ def _handle_render(args: dict[str, Any]) -> dict[str, Any]:
         if args.get('force') is True:
             argv.append('--force')
 
+        inline_preview = _require_enum(
+            args, 'inline_preview', ('none', 'compact'), 'compact'
+        )
         code, out, err = _run_cli(argv)
         payload = out or err or json.dumps({'ok': code == 0})
-        return _tool_result(payload, is_error=code != 0)
+        images: list[dict[str, Any]] = []
+        if code == 0 and inline_preview == 'compact':
+            with Image.open(out_path) as opened:
+                img_block, meta = _encode_inline_png(opened, mode='compact')
+            payload = _merge_payload_meta(payload, meta)
+            if img_block is not None:
+                images.append(img_block)
+        return _tool_result(payload, is_error=code != 0, images=images)
     finally:
         if temp_spec is not None:
             temp_spec.unlink(missing_ok=True)
@@ -420,9 +580,65 @@ def _handle_patch(args: dict[str, Any]) -> dict[str, Any]:
     if args.get('force') is True:
         argv.append('--force')
 
+    inline_preview = _require_enum(
+        args, 'inline_preview', ('none', 'diff', 'compact'), 'diff'
+    )
+    before_img: Image.Image | None = None
+    if inline_preview == 'diff':
+        try:
+            from pixelart.jsonio import read_json
+            from pixelart.spec import render as render_spec
+
+            before_img = render_spec(read_json(Path(spec_path)))
+        except Exception:
+            before_img = None
+
     code, out, err = _run_cli(argv)
     payload = out or err or json.dumps({'ok': code == 0})
-    return _tool_result(payload, is_error=code != 0)
+    images: list[dict[str, Any]] = []
+    if code == 0 and inline_preview != 'none':
+        render_out_path = args.get('render_out')
+        if isinstance(render_out_path, str) and render_out_path.strip():
+            with Image.open(render_out_path) as opened:
+                after_img = opened.convert('RGBA')
+        else:
+            from pixelart.jsonio import read_json
+            from pixelart.spec import render as render_spec
+
+            after_img = render_spec(read_json(Path(out_path))).convert('RGBA')
+
+        if inline_preview == 'diff' and before_img is not None and before_img.size == after_img.size:
+            diff_bbox = ImageChops.difference(
+                before_img.convert('RGBA'), after_img
+            ).getbbox(alpha_only=False)
+            if diff_bbox is None:
+                payload = _merge_payload_meta(
+                    payload,
+                    {
+                        'inline_preview_mode': 'diff',
+                        'inline_preview_omitted': True,
+                        'inline_preview_omitted_reason': 'no_pixel_changes',
+                    },
+                )
+            else:
+                pad = 2
+                x0 = max(0, diff_bbox[0] - pad)
+                y0 = max(0, diff_bbox[1] - pad)
+                x1 = min(after_img.width, diff_bbox[2] + pad)
+                y1 = min(after_img.height, diff_bbox[3] + pad)
+                cropped = after_img.crop((x0, y0, x1, y1))
+                img_block, meta = _encode_inline_png(cropped, mode='diff')
+                meta['inline_preview_bbox'] = [x0, y0, x1 - x0, y1 - y0]
+                payload = _merge_payload_meta(payload, meta)
+                if img_block is not None:
+                    images.append(img_block)
+        else:
+            img_block, meta = _encode_inline_png(after_img, mode='compact')
+            payload = _merge_payload_meta(payload, meta)
+            if img_block is not None:
+                images.append(img_block)
+
+    return _tool_result(payload, is_error=code != 0, images=images)
 
 
 def _handle_export_aseprite(args: dict[str, Any]) -> dict[str, Any]:
@@ -490,14 +706,29 @@ def _handle_export_aseprite(args: dict[str, Any]) -> dict[str, Any]:
 def _handle_inspect(args: dict[str, Any]) -> dict[str, Any]:
     image_path = _require_nonempty_str(args, 'image')
     argv = ['inspect', f'--image={image_path}', '--compact']
+    region: list[int] | None = None
     if args.get('region') is not None:
         region = _require_rect4(args['region'], 'region')
         argv.extend(['--region', *(str(v) for v in region)])
     if args.get('grid') is True:
         argv.append('--grid')
+    inline_preview = _require_enum(
+        args, 'inline_preview', ('none', 'compact'), 'none'
+    )
     code, out, err = _run_cli(argv)
     payload = out or err or json.dumps({'ok': code == 0})
-    return _tool_result(payload, is_error=code != 0)
+    images: list[dict[str, Any]] = []
+    if code == 0 and inline_preview == 'compact':
+        with Image.open(image_path) as opened:
+            target = opened.convert('RGBA')
+            if region is not None:
+                rx, ry, rw, rh = region
+                target = target.crop((rx, ry, rx + rw, ry + rh))
+            img_block, meta = _encode_inline_png(target, mode='compact')
+        payload = _merge_payload_meta(payload, meta)
+        if img_block is not None:
+            images.append(img_block)
+    return _tool_result(payload, is_error=code != 0, images=images)
 
 
 _HANDLERS = {
@@ -508,7 +739,20 @@ _HANDLERS = {
 }
 
 
-def dispatch_request(message: dict[str, Any]) -> dict[str, Any] | None:
+def _tools_for_protocol(protocol_version: str) -> list[dict[str, Any]]:
+    if protocol_version >= '2025-03-26':
+        return TOOLS
+    return [
+        {k: v for k, v in tool.items() if k != 'annotations'}
+        for tool in TOOLS
+    ]
+
+
+def dispatch_request(
+    message: dict[str, Any],
+    *,
+    protocol_version: str = SUPPORTED_PROTOCOLS[0],
+) -> dict[str, Any] | None:
     """Process one JSON-RPC 2.0 request and return a response dict (or None for notifications)."""
     has_id = 'id' in message
     req_id = message.get('id')
@@ -546,8 +790,9 @@ def dispatch_request(message: dict[str, Any]) -> dict[str, Any] | None:
             'id': req_id,
             'result': {
                 'protocolVersion': protocol,
-                'capabilities': {'tools': {}},
+                'capabilities': {'tools': {}, 'resources': {}, 'prompts': {}},
                 'serverInfo': {'name': SERVER_NAME, 'version': __version__},
+                'instructions': SERVER_INSTRUCTIONS,
             },
         }
 
@@ -555,7 +800,20 @@ def dispatch_request(message: dict[str, Any]) -> dict[str, Any] | None:
         return {'jsonrpc': '2.0', 'id': req_id, 'result': {}}
 
     if method == 'tools/list':
-        return {'jsonrpc': '2.0', 'id': req_id, 'result': {'tools': TOOLS}}
+        return {
+            'jsonrpc': '2.0',
+            'id': req_id,
+            'result': {'tools': _tools_for_protocol(protocol_version)},
+        }
+
+    if method == 'resources/list':
+        return {'jsonrpc': '2.0', 'id': req_id, 'result': {'resources': []}}
+
+    if method == 'resources/templates/list':
+        return {'jsonrpc': '2.0', 'id': req_id, 'result': {'resourceTemplates': []}}
+
+    if method == 'prompts/list':
+        return {'jsonrpc': '2.0', 'id': req_id, 'result': {'prompts': []}}
 
     if method == 'tools/call':
         tool_name = params.get('name')
@@ -596,6 +854,7 @@ def dispatch_request(message: dict[str, Any]) -> dict[str, Any] | None:
 def serve_stdio(stdin=None, stdout=None) -> int:
     in_stream = stdin if stdin is not None else sys.stdin
     out_stream = stdout if stdout is not None else sys.stdout
+    negotiated_protocol = SUPPORTED_PROTOCOLS[0]
     for raw_line in in_stream:
         line = raw_line.strip()
         if not line:
@@ -617,7 +876,16 @@ def serve_stdio(stdin=None, stdout=None) -> int:
                 }
             else:
                 try:
-                    resp = dispatch_request(message)
+                    resp = dispatch_request(
+                        message, protocol_version=negotiated_protocol
+                    )
+                    if (
+                        message.get('method') == 'initialize'
+                        and isinstance(resp, dict)
+                        and isinstance(resp.get('result'), dict)
+                        and isinstance(resp['result'].get('protocolVersion'), str)
+                    ):
+                        negotiated_protocol = resp['result']['protocolVersion']
                 except Exception as exc:  # pragma: no cover - defensive fallback
                     resp = {
                         'jsonrpc': '2.0',

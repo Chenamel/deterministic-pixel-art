@@ -42,7 +42,7 @@
 
 ### 1-Command MCP Server (Claude Code, Cursor, Codex, Windsurf)
 
-Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`, `inspect_pixel_art`) directly to your AI agent via `uvx`:
+Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_pixel_art`, `export_aseprite`, `inspect_pixel_art`) with inline PNG / diff-crop visual feedback directly to your AI agent via `uvx`:
 
 ```json
 {
@@ -77,7 +77,7 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
 
 | Channel | Best For | Setup |
 | :--- | :--- | :--- |
-| **MCP Server (`uvx`)** | Claude Code, Cursor, Codex, Windsurf | Add the `.mcp.json` snippet above (4 lightweight tools, compact JSON output enabled automatically) |
+| **MCP Server (`uvx`)** | Claude Code, Cursor, Codex, Windsurf | Add the `.mcp.json` snippet above (4 lightweight tools, compact JSON + inline PNG/diff preview enabled automatically) |
 | **AI Coding Agents (Skill)** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
 | **DSH Plugin (`0.3.3`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.3` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
 | **SkillHub (`1.6.3`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |

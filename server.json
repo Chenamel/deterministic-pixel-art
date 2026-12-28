@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Chenamel/deterministic-pixel-art",
+  "description": "Free, zero-Aseprite deterministic pixel art & zero-drift editing MCP server (pure Python + Pillow).",
+  "repository": {
+    "url": "https://github.com/Chenamel/deterministic-pixel-art",
+    "source": "github"
+  },
+  "version": "1.6.3",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "deterministic-pixel-art",
+      "version": "1.6.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@
 
 ### 一行命令接入 MCP Server（Claude Code / Cursor / Codex / Windsurf）
 
-无需手动 clone、无需付费 Aseprite，通过 `uvx` 直接把 4 个轻量工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`、`inspect_pixel_art`）挂载给你的 AI 助手：
+无需手动 clone、无需付费 Aseprite，通过 `uvx` 直接把 4 个带内联 PNG / 局部 diff 视觉回传的轻量工具（`render_pixel_art`、`patch_pixel_art`、`export_aseprite`、`inspect_pixel_art`）挂载给你的 AI 助手：
 
 ```json
 {
@@ -77,7 +77,7 @@
 
 | 安装渠道 | 适用场景 | 安装方式 |
 | :--- | :--- | :--- |
-| **MCP Server（`uvx`）** | Claude Code、Cursor、Codex、Windsurf | 复制上方 JSON 配置即用（仅 4 个高频工具，默认启用精简 JSON 输出） |
+| **MCP Server（`uvx`）** | Claude Code、Cursor、Codex、Windsurf | 复制上方 JSON 配置即用（仅 4 个高频工具，默认启用精简 JSON 与内联 PNG/diff 预览回传） |
 | **通用 AI 编程助手（Skill）** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
 | **DSH 插件（`0.3.3`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.3`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
 | **SkillHub（`1.6.3`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (2026-12-28)
+
+- **Official MCP Registry metadata & automation:** Adds the `mcp-name: io.github.Chenamel/deterministic-pixel-art` verification comment to `README.md` (mirrored in `README.zh-CN.md`), adds a prerelease guard to PyPI publishing, and chains an automated `publish-mcp-registry` job (via `mcp-publisher` `v1.8.46` and GitHub OIDC) after PyPI uploads.
+
 ## 1.7.0 (2026-12-28)
 
 - **Zero-dependency stdio MCP server & PyPI (`uvx`) distribution:** Ships `deterministic-pixel-art` on PyPI with one-line `uvx deterministic-pixel-art mcp` (and `dpa-mcp` entry point) plus official MCP Registry `server.json` and `.claude-plugin` marketplace manifests.

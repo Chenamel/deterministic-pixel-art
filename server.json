@@ -6,12 +6,12 @@
     "url": "https://github.com/Chenamel/deterministic-pixel-art",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.7.1",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "deterministic-pixel-art",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "transport": {
         "type": "stdio"
       },

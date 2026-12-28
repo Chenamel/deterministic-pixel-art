@@ -16,7 +16,7 @@
 
 [![最新版本](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release&labelColor=151C2C&color=38BDF8)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/Chenamel/deterministic-pixel-art/test.yml?branch=main&style=flat-square&label=CI&labelColor=151C2C&color=22C55E)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
-[![MCP uvx](https://img.shields.io/badge/MCP-uvx_ready-F59E0B?style=flat-square&labelColor=151C2C)](#快速开始)
+[![PyPI](https://img.shields.io/pypi/v/deterministic-pixel-art?style=flat-square&label=PyPI&labelColor=151C2C&color=F59E0B)](https://pypi.org/project/deterministic-pixel-art/)
 [![DSH npm](https://img.shields.io/npm/v/dsh-skill-deterministic-pixel-art?style=flat-square&label=DSH&labelColor=151C2C&color=38BDF8)](https://www.npmjs.com/package/dsh-skill-deterministic-pixel-art)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38BDF8?style=flat-square&labelColor=151C2C)](INSTALL.md)
 [![MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=151C2C)](LICENSE)
@@ -49,7 +49,7 @@
   "mcpServers": {
     "deterministic-pixel-art": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Chenamel/deterministic-pixel-art.git", "dpa-mcp"]
+      "args": ["deterministic-pixel-art", "mcp"]
     }
   }
 }
@@ -81,7 +81,7 @@
 | **通用 AI 编程助手（Skill）** | Codex、Claude Code、Antigravity、Cursor | 复制下方提示词发送给 AI，或按 [INSTALL.md](INSTALL.md) 配置 `.venv` / `npx skills` |
 | **DSH 插件（`0.3.3`）** | DeepSeek Harness，带实时 `Pixel Preview` 与 `[DPA_PIN]` | 通过 npm（`dsh-skill-deterministic-pixel-art@0.3.3`）或 Release 包安装（[DSH 指南](integrations/dsh/README.zh-CN.md)） |
 | **SkillHub（`1.6.3`）** | SkillHub 桌面端 / CLI 用户 | 安装 `deterministic-pixel-art`（已绑定 GitHub Release SHA-256 校验） |
-| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.6.3.zip` |
+| **独立 ZIP / CLI** | 本地脚本、CI 或离线环境 | 从 [最新 Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) 下载 `deterministic-pixel-art-v1.7.0.zip` |
 
 **直接把下面这段话发给支持终端与文件读写的 AI 助手：**
 

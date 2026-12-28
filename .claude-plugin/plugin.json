@@ -1,6 +1,6 @@
 {
   "name": "deterministic-pixel-art",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "description": "Free, zero-Aseprite pixel art & zero-drift editing for AI agents (MCP + Skill): sprites, autotiles, animations, editable .aseprite & Godot .tres.",
   "author": {
     "name": "Chenamel",

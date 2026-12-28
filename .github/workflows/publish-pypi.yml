@@ -1,4 +1,4 @@
-name: Publish to PyPI
+name: Publish to PyPI & MCP Registry
 
 on:
   release:
@@ -28,6 +28,7 @@ jobs:
 
   publish:
     needs: build
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -42,3 +43,40 @@ jobs:
           path: dist/
       - name: Publish to PyPI via Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-mcp-registry:
+    needs: publish
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.46
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for version to appear on PyPI
+        shell: bash
+        run: |
+          VER="$(python3 -c 'import json; print(json.load(open("server.json"))["version"])')"
+          echo "Waiting for deterministic-pixel-art==$VER on PyPI..."
+          for i in $(seq 1 12); do
+            if curl -sf "https://pypi.org/pypi/deterministic-pixel-art/$VER/json" >/dev/null; then
+              echo "PyPI JSON ready for $VER"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Timed out waiting for PyPI JSON for $VER"
+          exit 1
+      - name: Install mcp-publisher
+        shell: bash
+        run: |
+          curl -sSL "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz" | tar -xz mcp-publisher
+          chmod +x mcp-publisher
+      - name: Validate server.json
+        run: ./mcp-publisher validate
+      - name: Authenticate & publish to Official MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

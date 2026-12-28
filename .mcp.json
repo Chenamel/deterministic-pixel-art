@@ -3,9 +3,8 @@
     "deterministic-pixel-art": {
       "command": "uvx",
       "args": [
-        "--from",
-        "git+https://github.com/Chenamel/deterministic-pixel-art.git",
-        "dpa-mcp"
+        "deterministic-pixel-art",
+        "mcp"
       ]
     }
   }

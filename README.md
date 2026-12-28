@@ -16,7 +16,7 @@
 
 [![Release](https://img.shields.io/github/v/release/Chenamel/deterministic-pixel-art?style=flat-square&label=release&labelColor=151C2C&color=38BDF8)](https://github.com/Chenamel/deterministic-pixel-art/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/Chenamel/deterministic-pixel-art/test.yml?branch=main&style=flat-square&label=CI&labelColor=151C2C&color=22C55E)](https://github.com/Chenamel/deterministic-pixel-art/actions/workflows/test.yml)
-[![MCP uvx](https://img.shields.io/badge/MCP-uvx_ready-F59E0B?style=flat-square&labelColor=151C2C)](#quick-start)
+[![PyPI](https://img.shields.io/pypi/v/deterministic-pixel-art?style=flat-square&label=PyPI&labelColor=151C2C&color=F59E0B)](https://pypi.org/project/deterministic-pixel-art/)
 [![DSH npm](https://img.shields.io/npm/v/dsh-skill-deterministic-pixel-art?style=flat-square&label=DSH&labelColor=151C2C&color=38BDF8)](https://www.npmjs.com/package/dsh-skill-deterministic-pixel-art)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-38BDF8?style=flat-square&labelColor=151C2C)](INSTALL.md)
 [![MIT](https://img.shields.io/badge/license-MIT-22C55E?style=flat-square&labelColor=151C2C)](LICENSE)
@@ -49,7 +49,7 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
   "mcpServers": {
     "deterministic-pixel-art": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Chenamel/deterministic-pixel-art.git", "dpa-mcp"]
+      "args": ["deterministic-pixel-art", "mcp"]
     }
   }
 }
@@ -81,7 +81,7 @@ Zero clone, zero paid Aseprite — connect 4 tools (`render_pixel_art`, `patch_p
 | **AI Coding Agents (Skill)** | Codex, Claude Code, Antigravity, Cursor | Paste the prompt below, or see [INSTALL.md](INSTALL.md) for `.venv` and `npx skills` |
 | **DSH Plugin (`0.3.3`)** | DeepSeek Harness with live `Pixel Preview` & `[DPA_PIN]` | Install `dsh-skill-deterministic-pixel-art@0.3.3` via npm or archive ([DSH guide](integrations/dsh/README.md)) |
 | **SkillHub (`1.6.3`)** | SkillHub desktop/CLI users | Install `deterministic-pixel-art` (verified against GitHub Release SHA-256) |
-| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.6.3.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
+| **Standalone ZIP / CLI** | Local scripts, CI, offline workflows | Download `deterministic-pixel-art-v1.7.0.zip` from [Latest Release](https://github.com/Chenamel/deterministic-pixel-art/releases/latest) |
 
 **Paste into any AI agent with terminal and file access:**
 

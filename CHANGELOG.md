@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 (2026-12-28)
+
+- **Zero-dependency stdio MCP server & PyPI (`uvx`) distribution:** Ships `deterministic-pixel-art` on PyPI with one-line `uvx deterministic-pixel-art mcp` (and `dpa-mcp` entry point) plus official MCP Registry `server.json` and `.claude-plugin` marketplace manifests.
+- **MCP inline visual feedback & protocol compliance:** `render_pixel_art` (`inline_preview="compact"`), `patch_pixel_art` (`inline_preview="diff"`, changed-bbox crop), and `inspect_pixel_art` (opt-in `inline_preview="compact"` with `region`) return bounded MCP `ImageContent` PNGs with a hard 48 KiB auto-omission guard; adds handshake `instructions`, protocol-gated `ToolAnnotations` (`>=2025-03-26`), and empty-list handlers for `resources/list`, `resources/templates/list`, and `prompts/list`.
+- **Recipe & safety hardening:** Adds `--res-prefix` to `recipes/autotile.py`, guards signed 16-bit cel origins (`<= 32767`) in `recipes/export_aseprite.py`, validates MCP preview arguments unconditionally, and aligns `MCP vs CLI` capability routing across docs and `SKILL.md`.
+- **Dual-theme bilingual homepage:** Refreshes `README.md` and `README.zh-CN.md` with light/dark `<picture>` demo GIFs, light-mode showcase twins, and GitHub native `[!TIP]` usage examples.
+
 ## 1.6.3 (2026-12-14)
 
 - **Rollback of `v1.6.2` (`DPA-Bench` removed — DO NOT USE `v1.6.2` / DSH `0.3.2` / SkillHub `1.6.2`):** Reverts PR `#57` and `#58`, completely removing the experimental `DPA-Bench` script, references, and frontpage documentation from the main Skill package and restoring the clean `v1.6.1` runtime, `SKILL.md`, and docs. Anyone who installed `v1.6.2`, `dsh-skill-deterministic-pixel-art@0.3.2`, or SkillHub `1.6.2` should upgrade immediately to `v1.6.3` / DSH `0.3.3` / SkillHub `1.6.3`.
